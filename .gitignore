@@ -1,0 +1,4 @@
+# Godot's cache: rebuilt automatically, never commit it
+.godot/
+# Exported builds
+/build/
