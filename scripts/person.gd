@@ -1,0 +1,195 @@
+class_name Person
+extends Node3D
+## A simple human made of rounded shapes. Used for the rider and the customers.
+##
+## You only say where the hips, neck, hands and ankles are. The elbows and knees
+## then find their own place: that is called inverse kinematics (IK).
+## fall_over() turns the body into a ragdoll: loose parts that physics moves.
+
+const TORSO := 0.52
+const UPPER_ARM := 0.29
+const FOREARM := 0.27
+const THIGH := 0.44
+const SHIN := 0.43
+const SHOULDER_WIDTH := 0.18
+const HIP_WIDTH := 0.09
+
+@export var jacket_color := Color(0.93, 0.45, 0.13)
+@export var trousers_color := Color(0.16, 0.19, 0.27)
+@export var skin_color := Color(0.72, 0.52, 0.4)
+@export var hair_color := Color(0.13, 0.09, 0.07)
+@export var shoe_color := Color(0.92, 0.92, 0.9)
+
+## Body part name -> Node3D. Limbs point along their own Y axis.
+var _parts := {}
+var _ragdoll: Node3D
+
+
+func _ready() -> void:
+	_build_body()
+
+
+## All positions are relative to this node.
+func pose(hips: Vector3, neck: Vector3, hand_left: Vector3, hand_right: Vector3,
+		ankle_left: Vector3, ankle_right: Vector3) -> void:
+	var spine := (neck - hips).normalized()
+	_place_between("Torso", hips, neck)
+	_parts["Head"].transform = Transform3D(Basis.IDENTITY, neck + spine * 0.04 + Vector3(0, 0.13, -0.02))
+
+	for side: float in [-1.0, 1.0]:
+		var end := "Left" if side < 0.0 else "Right"
+		var hand := hand_left if side < 0.0 else hand_right
+		var ankle := ankle_left if side < 0.0 else ankle_right
+
+		var shoulder := neck - spine * 0.05 + Vector3(side * SHOULDER_WIDTH, 0, 0)
+		var arm := _bend(shoulder, hand, UPPER_ARM, FOREARM, Vector3(side * 0.7, -1.0, 0.35))
+		_place_between("UpperArm" + end, shoulder, arm[0])
+		_place_between("Forearm" + end, arm[0], arm[1])
+
+		var hip := hips + Vector3(side * HIP_WIDTH, -0.02, 0)
+		var leg := _bend(hip, ankle, THIGH, SHIN, Vector3(side * 0.12, 0.25, -1.0))
+		_place_between("Thigh" + end, hip, leg[0])
+		_place_between("Shin" + end, leg[0], leg[1])
+		_parts["Foot" + end].position = leg[1]
+
+
+## Lets go of everything and tumbles, starting with the given speed.
+func fall_over(start_velocity: Vector3) -> void:
+	stand_up()
+	_ragdoll = Node3D.new()
+	_ragdoll.top_level = true
+	add_child(_ragdoll)
+	_ragdoll.global_transform = Transform3D.IDENTITY
+
+	var bodies := {}
+	for part_name: String in _parts:
+		var part: Node3D = _parts[part_name]
+		part.visible = false
+		var body := RigidBody3D.new()
+		body.collision_layer = 4
+		body.collision_mask = 1 # Hits the world, but not the bike or itself.
+		body.mass = 30.0 if part_name == "Torso" else 5.0
+		body.linear_damp = 0.3
+		body.angular_damp = 4.0
+		_ragdoll.add_child(body)
+		body.global_transform = part.global_transform.orthonormalized()
+		body.linear_velocity = start_velocity
+		for child in part.get_children():
+			body.add_child(child.duplicate())
+		var collision := CollisionShape3D.new()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = part.get_meta("radius")
+		capsule.height = maxf(part.get_meta("length"), capsule.radius * 2.0)
+		collision.shape = capsule
+		body.add_child(collision)
+		bodies[part_name] = body
+
+	_join(bodies, "Torso", "Head", 0.5)
+	for end: String in ["Left", "Right"]:
+		_join(bodies, "Torso", "UpperArm" + end, -0.5)
+		_join(bodies, "UpperArm" + end, "Forearm" + end, -0.5)
+		_join(bodies, "Torso", "Thigh" + end, -0.5)
+		_join(bodies, "Thigh" + end, "Shin" + end, -0.5)
+		_join(bodies, "Shin" + end, "Foot" + end, 0.0)
+
+
+## Ends the ragdoll and shows the normal body again.
+func stand_up() -> void:
+	if _ragdoll:
+		_ragdoll.queue_free()
+		_ragdoll = null
+	for part: Node3D in _parts.values():
+		part.visible = true
+
+
+## Finds the elbow or knee. Knowing the lengths of both bones and how far away the
+## hand is, there is one triangle that fits; "toward" says which way it points.
+## Returns the joint position and the end position (closer if out of reach).
+func _bend(start: Vector3, end: Vector3, first: float, second: float, toward: Vector3) -> Array[Vector3]:
+	var direction := start.direction_to(end)
+	var distance := clampf(start.distance_to(end), absf(first - second) + 0.01, first + second - 0.005)
+	var along := (first * first - second * second + distance * distance) / (2.0 * distance)
+	var aside := sqrt(maxf(first * first - along * along, 0.0))
+	var aside_direction := (toward - direction * toward.dot(direction)).normalized()
+	return [start + direction * along + aside_direction * aside, start + direction * distance]
+
+
+## Puts a body part between two points, with its Y axis along the bone.
+func _place_between(part_name: String, from: Vector3, to: Vector3) -> void:
+	var y := from.direction_to(to)
+	var z := Vector3.RIGHT.cross(y)
+	z = z.normalized() if z.length() > 0.01 else Vector3.BACK
+	_parts[part_name].transform = Transform3D(Basis(y.cross(z), y, z), (from + to) / 2.0)
+
+
+## Connects two ragdoll parts where they meet. "end" is which end of the second
+## part: -0.5 = its start, 0 = its middle, 0.5 = the end of the first part instead.
+func _join(bodies: Dictionary, first: String, second: String, end: float) -> void:
+	var joint := PinJoint3D.new()
+	_ragdoll.add_child(joint)
+	var part: Node3D = _parts[first] if end > 0.0 else _parts[second]
+	joint.global_position = part.to_global(Vector3(0, part.get_meta("length") * end, 0))
+	joint.node_a = joint.get_path_to(bodies[first])
+	joint.node_b = joint.get_path_to(bodies[second])
+
+
+func _build_body() -> void:
+	var jacket := _material(jacket_color)
+	var trousers := _material(trousers_color)
+	var skin := _material(skin_color)
+	var hair := _material(hair_color)
+	var shoes := _material(shoe_color)
+
+	var torso := _add_part("Torso", TORSO, 0.13)
+	_add_capsule(torso, 0.15, TORSO + 0.12, jacket, Vector3(1.25, 1, 0.8))
+	_add_capsule(torso, 0.135, 0.3, trousers, Vector3(1.2, 1, 0.9), Vector3(0, -0.24, 0))
+	_add_capsule(torso, 0.05, 0.2, skin, Vector3.ONE, Vector3(0, TORSO / 2 + 0.05, 0))
+
+	var head := _add_part("Head", 0.24, 0.1)
+	_add_capsule(head, 0.095, 0.25, skin, Vector3(0.92, 1, 1.05))
+	_add_capsule(head, 0.103, 0.215, hair, Vector3(0.96, 1, 1.02), Vector3(0, 0.032, 0.022))
+	_add_capsule(head, 0.018, 0.05, skin, Vector3.ONE, Vector3(0, -0.01, -0.105))
+
+	for end: String in ["Left", "Right"]:
+		_add_capsule(_add_part("UpperArm" + end, UPPER_ARM, 0.05), 0.056, UPPER_ARM + 0.11, jacket)
+		var forearm := _add_part("Forearm" + end, FOREARM, 0.04)
+		_add_capsule(forearm, 0.046, FOREARM + 0.06, jacket)
+		_add_capsule(forearm, 0.042, 0.11, skin, Vector3.ONE, Vector3(0, FOREARM / 2 + 0.015, 0))
+		_add_capsule(_add_part("Thigh" + end, THIGH, 0.07), 0.08, THIGH + 0.15, trousers)
+		_add_capsule(_add_part("Shin" + end, SHIN, 0.05), 0.058, SHIN + 0.1, trousers)
+		var foot := _add_part("Foot" + end, 0.1, 0.045)
+		var shoe := _add_capsule(foot, 0.047, 0.27, shoes, Vector3(1, 1, 0.9), Vector3(0, -0.045, -0.06))
+		shoe.rotation.x = PI / 2
+
+
+func _add_part(part_name: String, length: float, radius: float) -> Node3D:
+	var part := Node3D.new()
+	part.name = part_name
+	part.set_meta("length", length)
+	part.set_meta("radius", radius)
+	add_child(part)
+	_parts[part_name] = part
+	return part
+
+
+func _add_capsule(part: Node3D, radius: float, height: float, material: Material,
+		stretch := Vector3.ONE, offset := Vector3.ZERO) -> MeshInstance3D:
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.radial_segments = 20
+	mesh.rings = 6
+	mesh.material = material
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.scale = stretch
+	instance.position = offset
+	part.add_child(instance)
+	return instance
+
+
+func _material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.85
+	return material

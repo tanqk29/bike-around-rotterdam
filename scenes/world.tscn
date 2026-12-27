@@ -107,19 +107,19 @@ material = SubResource("StandardMaterial3D_71j4m")
 
 [node name="Ground" type="Node3D" parent="." unique_id=252121853]
 
-[node name="WestQuay" type="CSGBox3D" parent="Ground" unique_id=1174547773]
+[node name="WestQuay" type="CSGBox3D" parent="Ground" unique_id=1174547773 groups=["bricks"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90, -2, 69)
 use_collision = true
 size = Vector3(140, 4, 162)
 material = SubResource("StandardMaterial3D_qfnet")
 
-[node name="EastQuay" type="CSGBox3D" parent="Ground" unique_id=414677580]
+[node name="EastQuay" type="CSGBox3D" parent="Ground" unique_id=414677580 groups=["bricks"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 90, -2, 69)
 use_collision = true
 size = Vector3(140, 4, 162)
 material = SubResource("StandardMaterial3D_qfnet")
 
-[node name="HarbourEnd" type="CSGBox3D" parent="Ground" unique_id=50385771]
+[node name="HarbourEnd" type="CSGBox3D" parent="Ground" unique_id=50385771 groups=["bricks"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 105)
 use_collision = true
 size = Vector3(40, 4, 90)

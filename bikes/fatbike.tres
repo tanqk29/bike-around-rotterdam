@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="BikeStats" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/bikes/fatbike.tscn" id="1_wcgjy"]
+[ext_resource type="Script" path="res://scripts/bike_stats.gd" id="2_1heqg"]
+
+[resource]
+script = ExtResource("2_1heqg")
+display_name = "Fatbike"
+model = ExtResource("1_wcgjy")
+power = 560.0
+weight = 27.0
+launch = 2.4
+braking = 4.8
+min_turn_radius = 2.6
+cornering = 5.0
+steer_response = 3.2
+tip_speed = 5.0
+wobble = 0.65
+tire_grip = 1.2
+food_shake = 1.35
+wheelbase = 1.03
+wheel_radius = 0.3

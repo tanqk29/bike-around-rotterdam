@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="BikeStats" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/bikes/lemon.tscn" id="1_3upxi"]
+[ext_resource type="Script" path="res://scripts/bike_stats.gd" id="2_tw4ln"]
+
+[resource]
+script = ExtResource("2_tw4ln")
+display_name = "Lemon"
+model = ExtResource("1_3upxi")
