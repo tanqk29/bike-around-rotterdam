@@ -1,55 +1,86 @@
 # Rotterdam E-Bike (working title)
 
-A chill game about delivering kapsalon by e-bike in Rotterdam. A private hobby
-project, not for sale.
-
-**Now testing:** is delivering food by bike fun, with a grey-box city?
+A chill first-person bike ride through the real centre of Rotterdam, in the style of
+an early-2000s console game. Deliver a kapsalon when you feel like it, or just look
+around. A private hobby project, not for sale.
 
 ## Run it
 
 1. Open `Godot_v4.8-stable_win64.exe`, click **Import**, and choose `project.godot`.
 2. Press **F5** to play and **F8** to stop.
 
-| Action | Keyboard | Controller |
+| Action | Keyboard and mouse | Controller |
 |---|---|---|
-| Pedal | W / Up | Right trigger |
-| Brake, then walk backwards | S / Down | Left trigger |
-| Steer | A D / Left Right | Left stick |
-| Swap bike (when stopped) | Tab | X |
+| Pedal, or walk | W | Right trigger |
+| Brake, or walk back | S | Left trigger |
+| Steer, or choose an answer | A D | Left stick |
+| Look around | Mouse | Right stick |
+| Get off, get on, order, answer | E | A |
+| Bell | B | B |
+| Look from behind the bike | V | Press right stick |
+| Swap bike (when standing still) | Tab | X |
 | Back to the road | R | Y |
+| Walk faster | Shift | Press left stick |
+| Take a photo | P | D-pad up |
+| Menu: city map, finds, settings | Esc | Start |
 
 ## How to play
 
-Follow the yellow arrow to the shop and stop inside the ring. Then bring the
-kapsalon to the customer and stop in their ring. You always get paid; the tip
-depends on how warm and tidy the food still is. Brick quays are shortcuts, but they
-shake the food and have less grip than the red road.
+- **Ride around.** Green dots on the map are 30 places to find. Click anywhere on the
+  city map in the menu to start riding there.
+- **Kapsalon, if you want.** Amber dots are shops. Stop there, press E to get off, and
+  decide: lock your bike (safe, but a smaller tip) or leave it (it may be stolen, and a
+  new one costs 5 euros). The question tells you how risky it is. Somebody in a hoodie
+  next to the racks is a bad sign.
+- You cannot lose. Falling, swimming and theft are quickly over.
 
 ## What is where
 
 | File | What it does |
 |---|---|
-| `scenes/main.tscn` | The game: world, bike, camera, shop, customers, on-screen text |
-| `scenes/world.tscn` | Road, bridge, water and buildings |
-| `scenes/bike.tscn` | The bike's body and the rider |
-| `scenes/bikes/` | The 3D models: Lemon and Fatbike |
-| `bikes/` | The numbers that make each bike different |
-| `scripts/bike.gd` | Speed, balance, grip and crashing |
-| `scripts/bike_stats.gd` | The list of numbers a bike has |
-| `scripts/person.gd` | A simple human: joints and ragdoll |
-| `scripts/rider.gd` | Puts that human on the bike |
-| `scripts/delivery.gd` | Orders, customers and pay |
-| `scripts/kapsalon.gd` | Cooling down and getting messy |
-| `scripts/hud.gd` | Text and bars on the screen |
-| `scripts/chase_camera.gd` | The camera that follows the bike |
-| `scripts/roadside.gd` | Lamp posts and centre line along the road |
-| `scripts/main.gd` | Start, getting up after a fall, swapping bikes |
+| `scenes/main.tscn` | The game: city, bike, you, cameras, light, shops |
+| `scenes/hud.tscn`, `scenes/menu.tscn` | Text on the screen, and the menu |
+| `scripts/main.gd` | Start, getting back on the road, swapping bikes, cameras |
+| `scripts/bike.gd`, `scripts/bike_stats.gd` | Speed, balance and grip, and the numbers per bike |
+| `bikes/` | Those numbers for the Lemon and the Fatbike |
+| `scripts/first_person.gd`, `scripts/chase_camera.gd` | The two cameras |
+| `scripts/walker.gd` | You, on foot |
+| `scripts/parking.gd` | Getting off and on, locking, theft |
+| `scripts/delivery.gd`, `scripts/kapsalon.gd` | Orders, customers, pay, and the food itself |
+| `scripts/finds.gd` | The places to find, and their facts |
+| `scripts/lines.gd` | Everything people say |
+| `scripts/crowd.gd` | People on the pavements |
+| `scripts/person.gd`, `scripts/rider.gd`, `scripts/body_shapes.gd` | Bodies that can take any pose |
+| `scripts/city.gd` | Street names, brick streets, nearest road |
+| `scripts/hud.gd`, `scripts/round_map.gd`, `scripts/bar.gd`, `scripts/menu.gd` | The screen |
+| `scripts/sounds.gd`, `scripts/save_game.gd` | Sound, and remembering your progress |
+| `city/` | The finished city. Made by `tools/city`, not by hand |
 
 ## Things to try
 
-- **More or less falling:** open `bike.tscn`, click **Bike**, and change
-  **Balance Help** (1 = very forgiving, 0 = you will fall).
-- **A different feel per bike:** open `bikes/lemon.tres` or `bikes/fatbike.tres`.
-- **New customers:** open `main.tscn`, find **Delivery > Customers**, and copy a
-  marker. Its name is the customer's name.
-- **Pay and tips:** click **Delivery** in `main.tscn`.
+- **More or less falling:** open `bike.tscn`, click **Bike**, change **Balance Help**.
+- **Theft:** in `main.tscn`, click **Parking**. All chances and costs are there.
+- **Pay and tips:** in `main.tscn`, click **Delivery**.
+- **Busier streets:** click **Crowd**, change **People Per Look**.
+- **Where you look:** click **FirstPerson**, change **Look Down** or **Fov**.
+- **New lines or places:** open `scripts/lines.gd` or `scripts/finds.gd` and copy a line.
+
+## Building the city again
+
+Only needed after changing something in `tools/city`. In Git Bash, from this folder:
+
+```
+python tools/city/download.py tools/_work/data
+python tools/city/prepare.py tools/_work/data
+python tools/city/textures.py tools/_work/tex
+godot --path . --script tools/city/build_city.gd -- tools/_work/data/out tools/_work/tex tools/city
+```
+
+`tools/tests` has the automatic test rides. `tools/_work` can always be deleted.
+
+## Credits
+
+- Streets, trees and lamps: (c) OpenStreetMap contributors, ODbL.
+- Buildings: 3D BAG by TU Delft and 3DGI, CC BY 4.0, simplified.
+- Lines and place ideas: researched with Gemini. Ideas from BikeNYC and from the look
+  of the film "Your Way Out".

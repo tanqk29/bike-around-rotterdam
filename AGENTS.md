@@ -7,18 +7,26 @@
   game over, falls are rare and quickly over.
 - Target hardware: GTX 1650 (4 GB VRAM), 8 GB RAM. Goal: 1080p at 60 FPS.
 - Only one AI edits this project at a time: Claude writes code, Gemini explains
-  and researches.
+  and researches. Gemini saves its results in `tools/gemini` and changes nothing else.
 - 1 unit = 1 metre. Forward is -Z. Put values worth tuning in `@export` variables.
 - Numbers that differ per bike belong in `BikeStats`, not in `bike.gd`.
 - Bike models need these nodes: `RearWheel`, `Steering` (local Y = steering axis),
   `Steering/FrontWheel`, `Steering/GripLeft`, `Steering/GripRight`, `Crank`,
   `Crank/PedalLeft`, `Crank/PedalRight`, `SeatPoint`, `FoodPoint` (anywhere).
-- Ground that counts as bricks is in the group `bricks`.
+- The city (`city/`) is made by the scripts in `tools/city`. Never edit it by hand:
+  change the scripts and build again (see README).
+- Brick streets come from `city/surface.png` (value 6), through `City.is_brick()`.
+- Look: early-2000s console game. Simple shapes, photo-like blurry textures, muted
+  colours, hazy light, amber text. No modern realism.
+- Riding around freely is the main thing. Kapsalon delivery is always optional.
 - Physics layers: 1 = world, 2 = bike, 3 = ragdoll.
 
-## Current milestone: 2, the delivery loop
+## Current milestone: 3, Rotterdam in first person
 
-Goal: picking up and delivering kapsalon is fun in the grey-box city. Until the
-owner says so, do not add textures, real map data or traffic.
+Real map of the centre, first-person riding, walking, bike lock and theft, optional
+kapsalon, places to find, people on the pavements, sound.
 
-Next: a hand-built 30 x 30 m beauty corner along the loop.
+Not yet, until the owner asks: driving traffic, theft at customers' doors.
+
+Credits that must stay in the menu: OpenStreetMap contributors (ODbL) and 3D BAG by
+TU Delft and 3DGI (CC BY 4.0).

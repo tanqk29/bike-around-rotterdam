@@ -41,7 +41,13 @@ extends Resource
 ## How much the food gets shaken: 1 = normal, lower = gentler ride.
 @export_range(0.0, 2.0, 0.05) var food_shake := 1.0
 
+@export_group("Parking")
+## How much thieves like it: 1 = average, higher = stolen more often.
+@export_range(0.0, 3.0, 0.05) var theft_appeal := 1.0
+
 @export_group("Size")
 ## Distance between the wheel centres, in metres.
 @export_range(0.7, 1.6, 0.01) var wheelbase := 1.13
 @export_range(0.2, 0.5, 0.005) var wheel_radius := 0.335
+## Where the little speed screen sits, compared to the middle between the grips.
+@export var screen_offset := Vector3(0, 0.03, -0.09)

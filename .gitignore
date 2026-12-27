@@ -2,3 +2,7 @@
 .godot/
 # Exported builds
 /build/
+
+# Scratch files of the city builder (can always be made again)
+tools/_work/
+__pycache__/

@@ -1,6 +1,6 @@
 class_name Person
 extends Node3D
-## A simple human made of rounded shapes. Used for the rider and the customers.
+## A human who can take any pose. Used for the rider, customers and shop owners.
 ##
 ## You only say where the hips, neck, hands and ankles are. The elbows and knees
 ## then find their own place: that is called inverse kinematics (IK).
@@ -14,14 +14,17 @@ const SHIN := 0.43
 const SHOULDER_WIDTH := 0.18
 const HIP_WIDTH := 0.09
 
-@export var jacket_color := Color(0.93, 0.45, 0.13)
+@export var jacket_color := Color(0.24, 0.3, 0.26)
 @export var trousers_color := Color(0.16, 0.19, 0.27)
-@export var skin_color := Color(0.72, 0.52, 0.4)
+@export var skin_color := Color(0.86, 0.66, 0.53)
 @export var hair_color := Color(0.13, 0.09, 0.07)
-@export var shoe_color := Color(0.92, 0.92, 0.9)
+@export var shoe_color := Color(0.16, 0.15, 0.15)
+@export_enum("Short hair", "Long hair", "Cap", "Headscarf") var head_style := 0
 
 ## Body part name -> Node3D. Limbs point along their own Y axis.
 var _parts := {}
+## The rider has gloved hands on the grips instead.
+var open_hands := true
 var _ragdoll: Node3D
 
 
@@ -134,62 +137,35 @@ func _join(bodies: Dictionary, first: String, second: String, end: float) -> voi
 
 
 func _build_body() -> void:
-	var jacket := _material(jacket_color)
-	var trousers := _material(trousers_color)
-	var skin := _material(skin_color)
-	var hair := _material(hair_color)
-	var shoes := _material(shoe_color)
-
-	var torso := _add_part("Torso", TORSO, 0.13)
-	_add_capsule(torso, 0.15, TORSO + 0.12, jacket, Vector3(1.25, 1, 0.8))
-	_add_capsule(torso, 0.135, 0.3, trousers, Vector3(1.2, 1, 0.9), Vector3(0, -0.24, 0))
-	_add_capsule(torso, 0.05, 0.2, skin, Vector3.ONE, Vector3(0, TORSO / 2 + 0.05, 0))
-
-	var head := _add_part("Head", 0.24, 0.1)
-	_add_capsule(head, 0.095, 0.25, skin, Vector3(0.92, 1, 1.05))
-	_add_capsule(head, 0.103, 0.215, hair, Vector3(0.96, 1, 1.02), Vector3(0, 0.032, 0.022))
-	_add_capsule(head, 0.018, 0.05, skin, Vector3.ONE, Vector3(0, -0.01, -0.105))
-
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://people/person.gdshader")
+	material.set_shader_parameter("picture", preload("res://people/people.png"))
+	material.set_shader_parameter("jacket", jacket_color)
+	material.set_shader_parameter("trousers", trousers_color)
+	material.set_shader_parameter("skin", skin_color)
+	material.set_shader_parameter("hair", hair_color)
+	material.set_shader_parameter("shoes", shoe_color)
+	var here := Transform3D.IDENTITY
+	_add_part("Torso", TORSO, 0.13, material, func(b: BodyShapes) -> void: b.torso(here))
+	_add_part("Head", 0.24, 0.1, material, func(b: BodyShapes) -> void: b.head(here, head_style))
 	for end: String in ["Left", "Right"]:
-		_add_capsule(_add_part("UpperArm" + end, UPPER_ARM, 0.05), 0.056, UPPER_ARM + 0.11, jacket)
-		var forearm := _add_part("Forearm" + end, FOREARM, 0.04)
-		_add_capsule(forearm, 0.046, FOREARM + 0.06, jacket)
-		_add_capsule(forearm, 0.042, 0.11, skin, Vector3.ONE, Vector3(0, FOREARM / 2 + 0.015, 0))
-		_add_capsule(_add_part("Thigh" + end, THIGH, 0.07), 0.08, THIGH + 0.15, trousers)
-		_add_capsule(_add_part("Shin" + end, SHIN, 0.05), 0.058, SHIN + 0.1, trousers)
-		var foot := _add_part("Foot" + end, 0.1, 0.045)
-		var shoe := _add_capsule(foot, 0.047, 0.27, shoes, Vector3(1, 1, 0.9), Vector3(0, -0.045, -0.06))
-		shoe.rotation.x = PI / 2
+		_add_part("UpperArm" + end, UPPER_ARM, 0.05, material, func(b: BodyShapes) -> void: b.upper_arm(here))
+		_add_part("Forearm" + end, FOREARM, 0.04, material, func(b: BodyShapes) -> void: b.forearm(here, 0, open_hands))
+		_add_part("Thigh" + end, THIGH, 0.07, material, func(b: BodyShapes) -> void: b.thigh(here))
+		_add_part("Shin" + end, SHIN, 0.05, material, func(b: BodyShapes) -> void: b.shin(here))
+		_add_part("Foot" + end, 0.1, 0.045, material, func(b: BodyShapes) -> void: b.shoe(here))
 
 
-func _add_part(part_name: String, length: float, radius: float) -> Node3D:
+func _add_part(part_name: String, length: float, radius: float, material: Material, draw: Callable) -> void:
+	var shapes := BodyShapes.new()
+	draw.call(shapes)
 	var part := Node3D.new()
 	part.name = part_name
 	part.set_meta("length", length)
 	part.set_meta("radius", radius)
+	var picture := MeshInstance3D.new()
+	picture.mesh = shapes.finish()
+	picture.material_override = material
+	part.add_child(picture)
 	add_child(part)
 	_parts[part_name] = part
-	return part
-
-
-func _add_capsule(part: Node3D, radius: float, height: float, material: Material,
-		stretch := Vector3.ONE, offset := Vector3.ZERO) -> MeshInstance3D:
-	var mesh := CapsuleMesh.new()
-	mesh.radius = radius
-	mesh.height = height
-	mesh.radial_segments = 20
-	mesh.rings = 6
-	mesh.material = material
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.scale = stretch
-	instance.position = offset
-	part.add_child(instance)
-	return instance
-
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.85
-	return material

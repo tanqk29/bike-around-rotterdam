@@ -1,390 +1,262 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1_tbgi4"]
-[ext_resource type="PackedScene" path="res://scenes/world.tscn" id="2_tefeu"]
-[ext_resource type="Script" path="res://scripts/bike_stats.gd" id="2_ya4ey"]
-[ext_resource type="Resource" path="res://bikes/lemon.tres" id="3_eb6dy"]
-[ext_resource type="PackedScene" path="res://scenes/bike.tscn" id="3_o6xl0"]
-[ext_resource type="Resource" path="res://bikes/fatbike.tres" id="4_trceg"]
-[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="5_85g3d"]
-[ext_resource type="Script" path="res://scripts/hud.gd" id="8_a8y0u"]
-[ext_resource type="Script" path="res://scripts/delivery.gd" id="9_jkv2x"]
-[ext_resource type="PackedScene" path="res://scenes/kapsalon.tscn" id="10_jbj1t"]
-[ext_resource type="Script" path="res://scripts/person.gd" id="11_muem4"]
+[ext_resource type="Script" path="res://scripts/main.gd" id="main"]
+[ext_resource type="Script" path="res://scripts/bike_stats.gd" id="stats"]
+[ext_resource type="Resource" path="res://bikes/lemon.tres" id="lemon"]
+[ext_resource type="Resource" path="res://bikes/fatbike.tres" id="fat"]
+[ext_resource type="Script" path="res://scripts/city.gd" id="city"]
+[ext_resource type="PackedScene" path="res://city/city.scn" id="cityscene"]
+[ext_resource type="PackedScene" path="res://scenes/bike.tscn" id="bike"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="chase"]
+[ext_resource type="Script" path="res://scripts/first_person.gd" id="fp"]
+[ext_resource type="Script" path="res://scripts/walker.gd" id="walker"]
+[ext_resource type="Script" path="res://scripts/parking.gd" id="parking"]
+[ext_resource type="Script" path="res://scripts/delivery.gd" id="delivery"]
+[ext_resource type="Script" path="res://scripts/finds.gd" id="finds"]
+[ext_resource type="Script" path="res://scripts/crowd.gd" id="crowd"]
+[ext_resource type="Script" path="res://scripts/sounds.gd" id="sounds"]
+[ext_resource type="Script" path="res://scripts/person.gd" id="person"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="hud"]
+[ext_resource type="PackedScene" path="res://scenes/menu.tscn" id="menu"]
+[ext_resource type="PackedScene" path="res://scenes/kapsalon.tscn" id="kapsalon"]
+[ext_resource type="FontFile" path="res://city/pixel_font.res" id="font"]
+[ext_resource type="Material" path="res://city/textures/mat_sky.res" id="sky"]
 
-[sub_resource type="SphereShape3D" id="SphereShape3D_choun"]
+[sub_resource type="Sky" id="Sky"]
+sky_material = ExtResource("sky")
+radiance_size = 1
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.7, 0.75, 0.76, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+tonemap_white = 1.6
+glow_enabled = true
+glow_intensity = 0.35
+fog_enabled = true
+fog_light_color = Color(0.66, 0.65, 0.56, 1)
+fog_density = 0.00085
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 0.82
+
+[sub_resource type="SphereShape3D" id="CameraBall"]
 radius = 0.2
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_ya4ey"]
+[sub_resource type="CapsuleShape3D" id="WalkerShape"]
+radius = 0.28
+height = 1.7
 
-[sub_resource type="Sky" id="Sky_eb6dy"]
-sky_material = SubResource("ProceduralSkyMaterial_ya4ey")
-
-[sub_resource type="Environment" id="Environment_trceg"]
-background_mode = 2
-sky = SubResource("Sky_eb6dy")
-ambient_light_source = 3
-ambient_light_energy = 2.0
-tonemap_mode = 4
-tonemap_exposure = 1.4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dp3eg"]
-bg_color = Color(0, 0, 0, 0.45)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0ld40"]
-bg_color = Color(0.95, 0.45, 0.15, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gqmmt"]
-bg_color = Color(0, 0, 0, 0.45)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yc10j"]
-bg_color = Color(0.45, 0.75, 0.3, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jscy8"]
-albedo_color = Color(0.85, 0.83, 0.78, 1)
-roughness = 0.9
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pm3ni"]
-albedo_color = Color(0.4, 0.27, 0.17, 1)
-roughness = 0.9
-
-[sub_resource type="BoxMesh" id="BoxMesh_y6deb"]
-material = SubResource("StandardMaterial3D_pm3ni")
-size = Vector3(0.5, 0.1, 3.4)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_og1vs"]
-shading_mode = 0
-albedo_color = Color(1, 0.86, 0.55, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_2wyq8"]
-material = SubResource("StandardMaterial3D_og1vs")
-size = Vector3(0.04, 1, 3.2)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vxglm"]
-albedo_color = Color(0.75, 0.16, 0.13, 1)
-roughness = 0.9
-
-[sub_resource type="BoxMesh" id="BoxMesh_2f3dj"]
-material = SubResource("StandardMaterial3D_vxglm")
-size = Vector3(1.4, 0.08, 4.6)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yq6so"]
-albedo_color = Color(0.12, 0.12, 0.13, 1)
-roughness = 0.9
-
-[sub_resource type="BoxMesh" id="BoxMesh_fv21b"]
-material = SubResource("StandardMaterial3D_yq6so")
-size = Vector3(0.15, 0.9, 4.4)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tel4y"]
-shading_mode = 0
-albedo_color = Color(1, 0.85, 0.35, 1)
-
-[sub_resource type="TextMesh" id="TextMesh_qkpxi"]
-material = SubResource("StandardMaterial3D_tel4y")
-text = "KAPSALON"
-font_size = 64
-pixel_size = 0.0115
-depth = 0.03
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5q0nq"]
-shading_mode = 0
-albedo_color = Color(1, 0.8, 0.2, 1)
-
-[sub_resource type="TorusMesh" id="TorusMesh_dgi5k"]
-material = SubResource("StandardMaterial3D_5q0nq")
-inner_radius = 2.9
-outer_radius = 3.2
-rings = 48
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j8jky"]
+[sub_resource type="StandardMaterial3D" id="Glow"]
 transparency = 1
 cull_mode = 2
 shading_mode = 0
-albedo_color = Color(1, 0.8, 0.2, 0.28)
+albedo_color = Color(1, 0.78, 0.2, 0.9)
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_kmb1v"]
-material = SubResource("StandardMaterial3D_j8jky")
-height = 60.0
-radial_segments = 24
-rings = 1
-cap_top = false
-cap_bottom = false
+[sub_resource type="TorusMesh" id="Hexagon"]
+material = SubResource("Glow")
+inner_radius = 1.05
+outer_radius = 1.25
+rings = 6
+ring_segments = 4
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fuf3a"]
+[sub_resource type="StandardMaterial3D" id="FindGlow"]
+transparency = 1
+cull_mode = 2
 shading_mode = 0
-albedo_color = Color(1, 0.8, 0.2, 1)
+albedo_color = Color(0.55, 0.9, 0.75, 0.85)
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_pibwh"]
-material = SubResource("StandardMaterial3D_fuf3a")
-top_radius = 0.0
-bottom_radius = 0.17
-height = 0.3
-radial_segments = 4
+[sub_resource type="TorusMesh" id="FindHexagon"]
+material = SubResource("FindGlow")
+inner_radius = 2.2
+outer_radius = 2.5
+rings = 6
+ring_segments = 4
+
+[sub_resource type="CylinderMesh" id="Cone"]
+material = SubResource("Glow")
+top_radius = 0.17
+bottom_radius = 0.0
+height = 0.34
+radial_segments = 6
 rings = 1
 
-[sub_resource type="BoxMesh" id="BoxMesh_c6pm6"]
-material = SubResource("StandardMaterial3D_fuf3a")
-size = Vector3(0.11, 0.07, 0.34)
+[sub_resource type="StandardMaterial3D" id="ScreenBlack"]
+albedo_color = Color(0.03, 0.03, 0.03, 1)
+roughness = 0.5
 
-[node name="Main" type="Node3D" unique_id=1960679248]
-script = ExtResource("1_tbgi4")
-bikes = Array[ExtResource("2_ya4ey")]([ExtResource("3_eb6dy"), ExtResource("4_trceg")])
+[sub_resource type="BoxMesh" id="ScreenBox"]
+material = SubResource("ScreenBlack")
+size = Vector3(0.085, 0.055, 0.014)
 
-[node name="World" parent="." unique_id=194085262 instance=ExtResource("2_tefeu")]
+[node name="Main" type="Node3D"]
+script = ExtResource("main")
+bikes = Array[ExtResource("stats")]([ExtResource("lemon"), ExtResource("fat")])
 
-[node name="Bike" parent="." unique_id=1817994534 instance=ExtResource("3_o6xl0")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90, 0.1, 45)
+[node name="City" type="Node3D" parent="."]
+script = ExtResource("city")
 
-[node name="ChaseCamera" type="Node3D" parent="." unique_id=853854748 node_paths=PackedStringArray("bike")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90, 1.4, 45)
-script = ExtResource("5_85g3d")
+[node name="Buildings" parent="City" instance=ExtResource("cityscene")]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_edit_mode = 0
+rotation_degrees = Vector3(-38, -125, 0)
+light_color = Color(1, 0.93, 0.78, 1)
+light_energy = 1.5
+shadow_enabled = true
+directional_shadow_max_distance = 110.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="Bike" parent="." instance=ExtResource("bike")]
+
+[node name="Walker" type="CharacterBody3D" parent="." node_paths=PackedStringArray("eyes")]
+collision_layer = 0
+collision_mask = 3
+script = ExtResource("walker")
+eyes = NodePath("../FirstPerson")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walker"]
+position = Vector3(0, 0.85, 0)
+shape = SubResource("WalkerShape")
+
+[node name="FirstPerson" type="Camera3D" parent="." node_paths=PackedStringArray("bike", "rider", "walker")]
+current = true
+fov = 78.0
+near = 0.06
+far = 2200.0
+script = ExtResource("fp")
+bike = NodePath("../Bike")
+rider = NodePath("../Bike/Visual/Rider")
+walker = NodePath("../Walker")
+
+[node name="Hand" type="Marker3D" parent="FirstPerson"]
+position = Vector3(0.24, -0.3, -0.55)
+
+[node name="ChaseCamera" type="Node3D" parent="." node_paths=PackedStringArray("bike")]
+script = ExtResource("chase")
 bike = NodePath("../Bike")
 
-[node name="SpringArm3D" type="SpringArm3D" parent="ChaseCamera" unique_id=691318237]
-transform = Transform3D(1, 0, 0, 0, 0.9800666, 0.19866933, 0, -0.19866933, 0.9800666, 0, 0, 0)
-shape = SubResource("SphereShape3D_choun")
-spring_length = 4.5
+[node name="SpringArm3D" type="SpringArm3D" parent="ChaseCamera"]
+rotation_degrees = Vector3(-11.5, 0, 0)
+shape = SubResource("CameraBall")
+spring_length = 4.2
 margin = 0.2
 
-[node name="Camera3D" type="Camera3D" parent="ChaseCamera/SpringArm3D" unique_id=1174176211]
-current = true
+[node name="Camera3D" type="Camera3D" parent="ChaseCamera/SpringArm3D"]
 fov = 60.0
-far = 1000.0
+far = 2200.0
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=552474317]
-transform = Transform3D(-0.57357645, 0.38456857, -0.7232683, 0, 0.88294756, 0.46947157, 0.819152, 0.26927784, -0.50643796, 0, 0, 0)
-light_color = Color(1, 0.87, 0.7, 1)
-light_energy = 1.3
-shadow_enabled = true
-directional_shadow_max_distance = 150.0
+[node name="Speedometer" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -10, 0)
+pixel_size = 0.0022
+text = "0"
+font = ExtResource("font")
+font_size = 16
+outline_size = 0
+modulate = Color(1, 0.76, 0.25, 1)
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1776658148]
-environment = SubResource("Environment_trceg")
+[node name="Screen" type="MeshInstance3D" parent="Speedometer"]
+position = Vector3(0, 0, -0.009)
+cast_shadow = 0
+mesh = SubResource("ScreenBox")
 
-[node name="HUD" type="CanvasLayer" parent="." unique_id=613173530]
-script = ExtResource("8_a8y0u")
-
-[node name="SpeedLabel" type="Label" parent="HUD" unique_id=1656475341]
-offset_left = 24.0
-offset_top = 20.0
-offset_right = 24.0
-offset_bottom = 20.0
-theme_override_font_sizes/font_size = 28
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 6
-text = "0 km/h"
-
-[node name="ControlsLabel" type="Label" parent="HUD" unique_id=591260276]
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 24.0
-offset_top = -44.0
-offset_right = 700.0
-offset_bottom = -16.0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 5
-text = "W pedal   S brake / back up   A D steer   Tab swap bike (when stopped)   R back to road"
-
-[node name="MoneyLabel" type="Label" parent="HUD" unique_id=1410014810]
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -324.0
-offset_top = 20.0
-offset_right = -24.0
-offset_bottom = 100.0
-theme_override_font_sizes/font_size = 28
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 6
-horizontal_alignment = 2
-
-[node name="OrderLabel" type="Label" parent="HUD" unique_id=631196407]
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 330.0
-offset_top = 22.0
-offset_right = -330.0
-offset_bottom = 60.0
-theme_override_font_sizes/font_size = 24
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 6
-horizontal_alignment = 1
-
-[node name="MessageLabel" type="Label" parent="HUD" unique_id=1846073298]
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 200.0
-offset_top = 78.0
-offset_right = -200.0
-offset_bottom = 170.0
-theme_override_font_sizes/font_size = 30
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 6
-horizontal_alignment = 1
-
-[node name="FoodPanel" type="Control" parent="HUD" unique_id=1737163727]
-layout_mode = 3
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -274.0
-offset_top = -84.0
-offset_right = -24.0
-offset_bottom = -24.0
-
-[node name="WarmthLabel" type="Label" parent="HUD/FoodPanel" unique_id=1121599613]
-layout_mode = 0
-offset_top = -2.0
-offset_bottom = -2.0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 5
-text = "Warmth"
-
-[node name="Warmth" type="ProgressBar" parent="HUD/FoodPanel" unique_id=159958790]
-layout_mode = 0
-offset_left = 80.0
-offset_right = 250.0
-offset_bottom = 27.0
-theme_override_styles/background = SubResource("StyleBoxFlat_dp3eg")
-theme_override_styles/fill = SubResource("StyleBoxFlat_0ld40")
-value = 100.0
-show_percentage = false
-
-[node name="TidinessLabel" type="Label" parent="HUD/FoodPanel" unique_id=867101762]
-layout_mode = 0
-offset_top = 28.0
-offset_bottom = 28.0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.6)
-theme_override_constants/outline_size = 5
-text = "Tidiness"
-
-[node name="Tidiness" type="ProgressBar" parent="HUD/FoodPanel" unique_id=55035679]
-layout_mode = 0
-offset_left = 80.0
-offset_top = 30.0
-offset_right = 250.0
-offset_bottom = 57.0
-theme_override_styles/background = SubResource("StyleBoxFlat_gqmmt")
-theme_override_styles/fill = SubResource("StyleBoxFlat_yc10j")
-value = 100.0
-show_percentage = false
-
-[node name="Delivery" type="Node3D" parent="." unique_id=481407468 node_paths=PackedStringArray("bike", "hud")]
-script = ExtResource("9_jkv2x")
+[node name="Sounds" type="Node" parent="." node_paths=PackedStringArray("bike")]
+script = ExtResource("sounds")
 bike = NodePath("../Bike")
+
+[node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("city")]
+script = ExtResource("crowd")
+city = NodePath("../City")
+
+[node name="HUD" parent="." instance=ExtResource("hud")]
+
+[node name="RoundMap" parent="HUD" index="0" node_paths=PackedStringArray("city", "bike", "walker", "eyes", "delivery", "finds")]
+city = NodePath("../../City")
+bike = NodePath("../../Bike")
+walker = NodePath("../../Walker")
+eyes = NodePath("../../FirstPerson")
+delivery = NodePath("../../Delivery")
+finds = NodePath("../../Finds")
+
+[node name="Parking" type="Node3D" parent="." node_paths=PackedStringArray("bike", "walker", "eyes", "hud", "sounds", "city")]
+script = ExtResource("parking")
+bike = NodePath("../Bike")
+walker = NodePath("../Walker")
+eyes = NodePath("../FirstPerson")
 hud = NodePath("../HUD")
-kapsalon_scene = ExtResource("10_jbj1t")
+sounds = NodePath("../Sounds")
+city = NodePath("../City")
 
-[node name="Shop" type="Marker3D" parent="Delivery" unique_id=800180856]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -84.2, 0, 32.5)
-
-[node name="Stall" type="Node3D" parent="Delivery/Shop" unique_id=1067907048]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7, 0, 0)
-
-[node name="Body" type="CSGBox3D" parent="Delivery/Shop/Stall" unique_id=635395971]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
-use_collision = true
-size = Vector3(3, 2.9, 5)
-material = SubResource("StandardMaterial3D_jscy8")
-
-[node name="Counter" type="MeshInstance3D" parent="Delivery/Shop/Stall" unique_id=1337021970]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 1.05, 0)
-mesh = SubResource("BoxMesh_y6deb")
-
-[node name="Window" type="MeshInstance3D" parent="Delivery/Shop/Stall" unique_id=957513605]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.52, 1.65, 0)
-mesh = SubResource("BoxMesh_2wyq8")
-
-[node name="Awning" type="MeshInstance3D" parent="Delivery/Shop/Stall" unique_id=1533876361]
-transform = Transform3D(0.9689124, -0.24740396, 0, 0.24740396, 0.9689124, 0, 0, 0, 1, -2, 2.45, 0)
-mesh = SubResource("BoxMesh_2f3dj")
-
-[node name="Sign" type="MeshInstance3D" parent="Delivery/Shop/Stall" unique_id=1477031540]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 3.3, 0)
-mesh = SubResource("BoxMesh_fv21b")
-
-[node name="SignText" type="MeshInstance3D" parent="Delivery/Shop/Stall" unique_id=1891249530]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -1.5, 3.3, 0)
-mesh = SubResource("TextMesh_qkpxi")
-
-[node name="Customers" type="Node3D" parent="Delivery" unique_id=225919367]
-
-[node name="Fatima" type="Marker3D" parent="Delivery/Customers" unique_id=363242012]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -66, 0, 7)
-
-[node name="Daan" type="Marker3D" parent="Delivery/Customers" unique_id=1657463765]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 64, 0, 7)
-
-[node name="Noor" type="Marker3D" parent="Delivery/Customers" unique_id=582927475]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 24, 0, 30)
-
-[node name="Milan" type="Marker3D" parent="Delivery/Customers" unique_id=726895295]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -26, 0, 36)
-
-[node name="Aylin" type="Marker3D" parent="Delivery/Customers" unique_id=1387741835]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 8, 0, 66)
-
-[node name="Joost" type="Marker3D" parent="Delivery/Customers" unique_id=1455434119]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33, 0, 97.5)
-
-[node name="Priya" type="Marker3D" parent="Delivery/Customers" unique_id=480919103]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 0, 98)
-
-[node name="Kevin" type="Marker3D" parent="Delivery/Customers" unique_id=1713486771]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 96, 0, 50)
-
-[node name="Sanne" type="Marker3D" parent="Delivery/Customers" unique_id=1442245996]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 80, 0, -7)
-
-[node name="Yusuf" type="Marker3D" parent="Delivery/Customers" unique_id=1159495272]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55, 0, 42)
-
-[node name="CustomerPerson" type="Node3D" parent="Delivery" unique_id=879640767]
-script = ExtResource("11_muem4")
-jacket_color = Color(0.25, 0.45, 0.7, 1)
-trousers_color = Color(0.3, 0.27, 0.24, 1)
-skin_color = Color(0.85, 0.65, 0.52, 1)
-
-[node name="TargetRing" type="Node3D" parent="Delivery" unique_id=1021999844]
-
-[node name="Ring" type="MeshInstance3D" parent="Delivery/TargetRing" unique_id=1151174625]
-transform = Transform3D(1, 0, 0, 0, 0.3, 0, 0, 0, 1, 0, 0.06, 0)
+[node name="BikeMarker" type="MeshInstance3D" parent="Parking"]
+visible = false
 cast_shadow = 0
-mesh = SubResource("TorusMesh_dgi5k")
+mesh = SubResource("Cone")
 
-[node name="Beam" type="MeshInstance3D" parent="Delivery/TargetRing" unique_id=1897280559]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 34, 0)
+[node name="Delivery" type="Node3D" parent="." node_paths=PackedStringArray("city", "bike", "walker", "eyes", "parking", "hud", "sounds")]
+script = ExtResource("delivery")
+city = NodePath("../City")
+bike = NodePath("../Bike")
+walker = NodePath("../Walker")
+eyes = NodePath("../FirstPerson")
+parking = NodePath("../Parking")
+hud = NodePath("../HUD")
+sounds = NodePath("../Sounds")
+kapsalon_scene = ExtResource("kapsalon")
+
+[node name="Customer" type="Node3D" parent="Delivery"]
+script = ExtResource("person")
+jacket_color = Color(0.36, 0.14, 0.12, 1)
+
+[node name="ShopOwner" type="Node3D" parent="Delivery"]
+script = ExtResource("person")
+jacket_color = Color(0.82, 0.8, 0.74, 1)
+skin_color = Color(0.72, 0.52, 0.4, 1)
+
+[node name="ShadyPerson" type="Node3D" parent="Delivery"]
+script = ExtResource("person")
+jacket_color = Color(0.1, 0.1, 0.11, 1)
+trousers_color = Color(0.13, 0.13, 0.15, 1)
+head_style = 3
+
+[node name="Ring" type="Node3D" parent="Delivery"]
+visible = false
+
+[node name="Hexagon" type="MeshInstance3D" parent="Delivery/Ring"]
+position = Vector3(0, 0.08, 0)
+scale = Vector3(1, 0.35, 1)
 cast_shadow = 0
-mesh = SubResource("CylinderMesh_kmb1v")
+mesh = SubResource("Hexagon")
 
-[node name="Arrow" type="Node3D" parent="Delivery" unique_id=1077486020]
-
-[node name="Tip" type="MeshInstance3D" parent="Delivery/Arrow" unique_id=618292466]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 0.5, 0, -1, -2.1855694e-08, 0, 0, -0.28)
+[node name="Cone" type="MeshInstance3D" parent="Delivery/Ring"]
+position = Vector3(0, 2.35, 0)
 cast_shadow = 0
-mesh = SubResource("CylinderMesh_pibwh")
+mesh = SubResource("Cone")
 
-[node name="Shaft" type="MeshInstance3D" parent="Delivery/Arrow" unique_id=2083412845]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.03)
+[node name="Finds" type="Node3D" parent="." node_paths=PackedStringArray("city", "bike", "walker", "hud", "sounds")]
+script = ExtResource("finds")
+city = NodePath("../City")
+bike = NodePath("../Bike")
+walker = NodePath("../Walker")
+hud = NodePath("../HUD")
+sounds = NodePath("../Sounds")
+
+[node name="Ring" type="MeshInstance3D" parent="Finds"]
 cast_shadow = 0
-mesh = SubResource("BoxMesh_c6pm6")
+mesh = SubResource("FindHexagon")
+
+[node name="Menu" parent="." node_paths=PackedStringArray("main", "city", "finds", "delivery", "sounds", "eyes", "hud") instance=ExtResource("menu")]
+hud = NodePath("../HUD")
+main = NodePath("..")
+city = NodePath("../City")
+finds = NodePath("../Finds")
+delivery = NodePath("../Delivery")
+sounds = NodePath("../Sounds")
+eyes = NodePath("../FirstPerson")
+
+[editable path="HUD"]

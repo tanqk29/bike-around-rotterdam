@@ -7,3 +7,4 @@
 script = ExtResource("2_tw4ln")
 display_name = "Lemon"
 model = ExtResource("1_3upxi")
+theft_appeal = 0.95

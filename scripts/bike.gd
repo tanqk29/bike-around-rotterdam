@@ -58,8 +58,12 @@ var pedaling := false
 var is_crashed := false
 ## True while the tyres are sliding.
 var skidding := false
-## True on the brick quays, false on the smooth red road.
+## False while you are walking: the bike then stands still on its kickstand.
+var is_ridden := true
+## True on brick streets, false on smooth asphalt.
 var on_bricks := false
+## Set by main.gd. Tells for any place whether the ground there is brick.
+var brick_check := Callable()
 ## Braking right now, in m/s².
 var brake_force := 0.0
 ## The 3D model in use, and its parts that the rider and the food hold on to.
@@ -92,6 +96,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
+	if not is_ridden:
+		return
 	if is_crashed:
 		_slide_after_crash(delta)
 		return
@@ -137,6 +143,25 @@ func place_at(new_position: Vector3, direction: Vector3) -> void:
 	_visual.position = Vector3.ZERO
 	_visual.rotation = Vector3(0.0, 0.0, -lean)
 	reset_physics_interpolation() # Jump there instead of visibly sliding there.
+
+
+## Get off (false) or on (true). A parked bike leans on its kickstand.
+func set_ridden(ridden: bool) -> void:
+	is_ridden = ridden
+	speed = 0.0
+	velocity = Vector3.ZERO
+	pedaling = false
+	brake_force = 0.0
+	lean = RESTING_LEAN
+	_lean_speed = 0.0
+	_steer = 0.0
+	foot_down = 1.0
+	_visual.rotation.z = -RESTING_LEAN
+
+
+## The part that leans. The first-person camera rides along with it.
+func leaning_part() -> Node3D:
+	return _visual
 
 
 func crash() -> void:
@@ -284,7 +309,8 @@ func _check_ground() -> void:
 	var found := get_world_3d().direct_space_state.intersect_ray(ray)
 	if found:
 		_ground_offset = found.position.y - global_position.y
-		on_bricks = (found.collider as Node).is_in_group("bricks")
+	if brick_check.is_valid():
+		on_bricks = brick_check.call(global_position)
 
 
 ## Slope under the bike, in radians. Positive means uphill.

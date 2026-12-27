@@ -19,10 +19,8 @@ var _bike: Bike
 ## Call this once, right after adding the food to the game.
 func start_carrying(bike: Bike) -> void:
 	_bike = bike
-	_bike.bike_changed.connect(_move_to_bike)
 	_bike.bumped.connect(func(strength: float) -> void: shake(strength * 0.03))
 	_bike.crashed.connect(func() -> void: shake(0.3))
-	_move_to_bike()
 
 
 ## Makes the food a bit messier. 0.1 = 10 percent.
@@ -31,9 +29,9 @@ func shake(amount: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _bike == null or _bike.is_crashed:
-		return
 	warmth *= exp(-delta / cooling_time)
+	if _bike == null or _bike.is_crashed or not _bike.is_ridden:
+		return
 
 	# Bricks rattle the food, more so at speed. The red road is smooth.
 	if _bike.on_bricks:
@@ -42,10 +40,11 @@ func _physics_process(delta: float) -> void:
 	shake(maxf(_bike.brake_force - 3.0, 0.0) * 0.06 * delta)
 
 
-func _move_to_bike() -> void:
-	var holder := _bike.model.find_child("FoodPoint")
-	if get_parent():
-		reparent(holder, false)
-	else:
-		holder.add_child(self)
+## Moves the food into your hands while you walk. Riding puts it back on the bike.
+func hold_at(holder: Node3D) -> void:
+	reparent(holder, false)
 	transform = Transform3D.IDENTITY
+
+
+func put_on_bike() -> void:
+	hold_at(_bike.model.find_child("FoodPoint"))

@@ -20,3 +20,5 @@ tire_grip = 1.2
 food_shake = 1.35
 wheelbase = 1.03
 wheel_radius = 0.3
+theft_appeal = 1.2
+screen_offset = Vector3(0, -0.05, -0.01)
