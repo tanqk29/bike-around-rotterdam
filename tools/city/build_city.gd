@@ -3,7 +3,14 @@ extends SceneTree
 ## godot --headless --path <project> --script build_city.gd -- <data>/out <textures> <this folder>
 
 const HIDE_AT := {mark = 260.0, kerb = 260.0, path = 500.0, rail = 260.0} # metres
+const PAINTS := [Color(0.5, 0.12, 0.1), Color(0.75, 0.75, 0.72), Color(0.2, 0.24, 0.33), Color(0.16, 0.17, 0.17), Color(0.48, 0.5, 0.5), Color(0.27, 0.34, 0.28), Color(0.6, 0.55, 0.43), Color(0.33, 0.42, 0.5)] # Colours of parked cars.
+const NEON := {pink = Color(1.0, 0.2, 0.45), blue = Color(0.15, 0.7, 1.0), amber = Color(1.0, 0.6, 0.18), violet = Color(0.6, 0.3, 1.0), green = Color(0.25, 1.0, 0.55), cream = Color(1.0, 0.82, 0.55)}
+const WORDS := ["BAR", "CAFÉ", "010", "HOTEL", "OPEN", "ROFFA", "TATTOO", "JAZZ", "CLUB", "WELKOM", "24 UUR", "DANSEN", "LIVE", "NACHTWINKEL", "BIOSCOOP", "MAAS", "ROTTERDAM", "KARAOKE", "GEZELLIG", "KUNST"]
+var lights := [] # Every lamp and sign: x, y, z, red, green, blue, reach.
+var bottoms := [] # The foot of every wall: from, to, outward.
 var data: Dictionary
+var surface: Image
+var walks := {}
 var src: String
 var tex: String
 var here: String
@@ -25,12 +32,14 @@ func _initialize() -> void:
 	_streets_and_houses(); print("houses ", Time.get_ticks_msec() - t)
 	_ground(); print("ground ", Time.get_ticks_msec() - t)
 	_things(); print("things ", Time.get_ticks_msec() - t)
-	_landmarks(); _shops(); print("landmarks ", Time.get_ticks_msec() - t)
+	_landmarks(); _shops(); _neon(); print("landmarks ", Time.get_ticks_msec() - t)
 	_collisions()
 	var p := PackedScene.new(); _own(city); p.pack(city)
 	print("save ", ResourceSaver.save(p, "res://city/city.scn", ResourceSaver.FLAG_COMPRESS))
 	var info := {}
 	for k in ["bounds", "shops", "customers", "sidewalks", "names", "spots", "chunk"]: info[k] = data[k]
+	info.lights = lights
+	info.bridges = data.decks.values().map(func(e: Dictionary) -> Dictionary: return {a = e.a, b = e.b, h = e.h})
 	var f := FileAccess.open("res://city/info.json", FileAccess.WRITE); f.store_string(JSON.stringify(info)); f.close()
 	for n in ["surface", "map"]: DirAccess.copy_absolute(src + "/" + n + ".png", "res://city/" + n + ".png")
 	print("done ", Time.get_ticks_msec() - t); quit()
@@ -42,9 +51,18 @@ func _own(n: Node) -> void:
 func _picture(n: String, scissor := false) -> Texture2D:
 	var im := Image.load_from_file(tex + "/" + n + ".png")
 	im.generate_mipmaps()
-	im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)
+	im.compress(Image.COMPRESS_BPTC if n.ends_with("_n") else Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC if n.ends_with("_n") else Image.COMPRESS_SOURCE_SRGB)
 	var path := "res://city/textures/" + n + ".res"
 	ResourceSaver.save(ImageTexture.create_from_image(im), path, ResourceSaver.FLAG_COMPRESS); return load(path)
+## Several pictures of the same size as one: the shader can pick any of them.
+func _pictures(n: String, names: Array, ending: String) -> Texture2DArray:
+	var layers: Array[Image] = []
+	for k in names:
+		var im := Image.load_from_file(tex + "/" + k + ending + ".png"); im.convert(Image.FORMAT_RGBA8); im.generate_mipmaps()
+		if ending: im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGB)
+		else: im.compress_from_channels(Image.COMPRESS_S3TC, Image.USED_CHANNELS_RGBA)
+		layers.append(im)
+	var arr := Texture2DArray.new(); arr.create_from_images(layers); var path := "res://city/textures/" + n + ".res"; ResourceSaver.save(arr, path, ResourceSaver.FLAG_COMPRESS); return load(path)
 func _shader_mat(n: String, sh: String, p: Dictionary) -> ShaderMaterial:
 	DirAccess.copy_absolute(here + "/" + sh + ".gdshader", "res://city/" + sh + ".gdshader")
 	var m := ShaderMaterial.new(); m.shader = load("res://city/" + sh + ".gdshader")
@@ -55,23 +73,24 @@ func _keep(n: String, m: Material) -> Material:
 func _plain(n: String, c: Color, rough := 0.85, metal := 0.0, vertex_color := false) -> void:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = rough; m.metallic = metal; m.vertex_color_use_as_albedo = vertex_color; m.vertex_color_is_srgb = true; m.metallic_specular = 0.3; _keep(n, m)
 func _make_materials() -> void:
-	var layers: Array[Image] = []
-	for i in 24:
-		var im := Image.load_from_file(tex + "/facade_%02d.png" % i); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB); layers.append(im)
-	var arr := Texture2DArray.new(); arr.create_from_images(layers); ResourceSaver.save(arr, "res://city/textures/fronts.res", ResourceSaver.FLAG_COMPRESS)
-	_shader_mat("wall", "wall", {fronts = load("res://city/textures/fronts.res")})
-	for k in {asphalt = 5.0, cycle = 5.0, tiles = 2.4, brick = 2.4, clinker = 2.6, grass = 6.0, path = 4.0, kerb = 3.0, deck = 5.0}:
-		_shader_mat(k, "ground", {picture = _picture(k), metres = {asphalt = 5.0, cycle = 5.0, tiles = 2.4, brick = 2.4, clinker = 2.6, grass = 6.0, path = 4.0, kerb = 3.0, deck = 5.0}[k]})
-	_shader_mat("mark", "ground", {picture = load("res://city/textures/kerb.res"), metres = 3.0, tint = Color(1.25, 1.24, 1.18)})
+	var fronts := []; for i in 24: fronts.append("facade_%02d" % i)
+	var walls := ["w_red", "w_yellow", "w_dark", "w_concrete", "w_stone", "w_metal"]; var bumps := _picture("bumps")
+	_shader_mat("wall", "wall", {fronts = _pictures("fronts", fronts, ""), fronts_n = _pictures("fronts_n", fronts, "_n"), walls = _pictures("walls", walls, ""), walls_n = _pictures("walls_n", walls, "_n"), bumps = bumps})
+	var sizes := {asphalt = 3.2, cycle = 3.2, tiles = 2.4, brick = 2.4, clinker = 2.4, grass = 3.0, path = 2.5, kerb = 3.0, deck = 3.2}
+	for k in sizes: _shader_mat(k, "ground", {picture = _picture(k), picture_n = _picture(k + "_n"), bumps = bumps, metres = sizes[k], puddles = 0.35 if k == "grass" else 1.0})
+	_shader_mat("mark", "ground", {picture = load("res://city/textures/deck.res"), picture_n = load("res://city/textures/deck_n.res"), bumps = bumps, metres = 3.2, tint = Color(1.45, 1.44, 1.4)})
 	_shader_mat("roof", "roof", {flat_roof = _picture("roof_flat"), tiles = _picture("roof_tiles")})
-	_shader_mat("water", "water", {picture = _picture("water")})
+	_shader_mat("water", "water", {bumps = bumps})
 	_shader_mat("leaves", "leaves", {picture = _picture("leaves")})
-	_shader_mat("sky", "sky", {picture = _picture("sky")})
+	_shader_mat("sky", "sky", {clouds = _picture("clouds")})
 	for k in ["concrete", "quay"]:
-		var m := StandardMaterial3D.new(); m.albedo_texture = _picture(k); m.vertex_color_use_as_albedo = true; m.roughness = 0.9; m.metallic_specular = 0.2; _keep(k, m)
-	_plain("rail", Color(0.42, 0.42, 0.41), 0.35, 0.6); _plain("paint", Color.WHITE, 0.55, 0.0, true); _plain("steel", Color(0.72, 0.77, 0.79), 0.6)
+		var m := StandardMaterial3D.new(); m.albedo_texture = _picture("w_concrete" if k == "concrete" else k); m.normal_enabled = false; m.vertex_color_use_as_albedo = true; m.roughness = 0.9; m.metallic_specular = 0.2; _keep(k, m)
+	_plain("rail", Color(0.42, 0.42, 0.41), 0.25, 0.7); _shader_mat("paint", "paint", {}); _shader_mat("pool", "pool", {}); _plain("steel", Color(0.72, 0.77, 0.79), 0.6)
 	var g := StandardMaterial3D.new(); g.albedo_color = Color(1, 0.86, 0.55); g.emission_enabled = true; g.emission = Color(1, 0.75, 0.38); g.emission_energy_multiplier = 0.75; _keep("glow", g)
-	var c := StandardMaterial3D.new(); c.vertex_color_use_as_albedo = true; c.vertex_color_is_srgb = true; c.roughness = 0.45; c.metallic_specular = 0.4; _keep("car", c)
+	var kit := StandardMaterial3D.new(); kit.albedo_color = Color(0.1, 0.1, 0.1); kit.emission_enabled = true; kit.emission_texture = _picture("kapsalon"); kit.emission = Color.BLACK; kit.emission_operator = BaseMaterial3D.EMISSION_OP_ADD; kit.emission_energy_multiplier = 0.95; _keep("kitchen", kit)
+	for k in NEON: _shader_mat("neon_" + k, "neon", {color = NEON[k]})
+	_shader_mat("neon_shop", "neon", {color = Color(1.0, 0.5, 0.12), strength = 0.4})
+	_shader_mat("car", "car", {paints = PackedColorArray(PAINTS)})
 
 # ------------------------------------------------------------------ helpers
 func _chunk(x: float, z: float) -> Vector2i: return Vector2i(floori(x / data.chunk), floori(z / data.chunk))
@@ -116,6 +135,9 @@ func _streets_and_houses() -> void:
 			for i in range(0, idx.size(), 3):
 				var a := v[idx[i]]; var b := v[idx[i + 1]]; var d := v[idx[i + 2]]
 				if kind == "wall" and minf(a.y, minf(b.y, d.y)) > 3.0: continue
+				if kind == "wall" and maxf(a.y, maxf(b.y, d.y)) > 5.0:
+					for e in [[a, b], [b, d], [d, a]]:
+						if e[0].y < 0.3 and e[1].y < 0.3 and e[0].distance_to(e[1]) > 5.0: bottoms.append([e[0] + o, e[1] + o, n[idx[i]]])
 				s.append(a + o); s.append(b + o); s.append(d + o)
 			_hit(o, s)
 
@@ -258,36 +280,33 @@ func _scatter(n: String, mesh: Mesh, mat: Material, list: Array, place: Callable
 		_chunk_node(k).add_child(i, true)
 func _things() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
+	for q in data.shops: # No tree in front of our own shops.
+		data.trees = data.trees.filter(func(t) -> bool: var d := Vector2(t[0] - q.x, t[1] - q.z); var out := d.dot(Vector2(q.nx, q.nz)); return out < -1.0 or out > 12.0 or absf(d.dot(Vector2(q.nz, -q.nx))) > 6.5)
 	# Trees: a trunk, and pictures of leaves standing through each other.
-	var s := Shape.new(); s.tube(Vector3(0, -0.1, 0), Vector3(0, 3.4, 0), 0.17, Color(0.3, 0.25, 0.2), 5, 0.1); s.tube(Vector3(0, 2.7, 0), Vector3(0.9, 4.4, 0.3), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04); s.tube(Vector3(0, 2.9, 0), Vector3(-0.7, 4.6, -0.5), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04)
+	var s := Shape.new(); s.tube(Vector3(0, -0.1, 0), Vector3(0, 3.4, 0), 0.17, Color(0.24, 0.2, 0.17), 7, 0.1); s.tube(Vector3(0, 2.7, 0), Vector3(0.9, 4.4, 0.3), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04); s.tube(Vector3(0, 2.9, 0), Vector3(-0.7, 4.6, -0.5), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04)
 	var trunk := s.done(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q in [[0.0, 0.0, 4.6], [1.05, 0.0, 4.6], [2.1, 0.0, 4.6], [0.4, 1.15, 4.4], [1.9, -1.1, 4.2]]:
-		var bs := Basis(Vector3.UP, q[0]) * Basis(Vector3.RIGHT, q[1]); var h: float = q[2] / 2
+	for i in 16: # Tufts around the middle, each turned another way.
+		var an := i * 2.4; var y := 1.0 - 2.0 * (i + 0.5) / 16.0; var out := Vector3(cos(an) * sqrt(1 - y * y), y * 0.85, sin(an) * sqrt(1 - y * y)); var mid := Vector3(0, 5.1, 0) + out * 1.15
+		var bs := Basis(Vector3.UP, an * 1.7) * Basis(Vector3.RIGHT, rng.randf_range(-0.7, 0.7)); var h := rng.randf_range(1.05, 1.4)
 		for c in [[-1, 1], [1, 1], [1, -1], [-1, 1], [1, -1], [-1, -1]]:
-			var p: Vector3 = bs * Vector3(c[0] * h, c[1] * h * 0.92, 0); st.set_uv(Vector2(c[0] + 1, 1 - c[1]) / 2); st.set_normal((p + Vector3.UP).normalized()); st.set_color(Color.WHITE); st.add_vertex(p + Vector3(0, 5.2, 0))
+			var p: Vector3 = mid + bs * Vector3(c[0] * h, c[1] * h, 0); st.set_uv(Vector2(c[0] + 1, 1 - c[1]) / 2); st.set_normal((p - Vector3(0, 4.6, 0)).normalized()); st.set_color(Color.WHITE); st.add_vertex(p)
 	var crown := st.commit()
 	var tp := func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], 0, q[1]))
 	_scatter("Trunks", trunk, mats.paint, data.trees, tp, func(_q) -> Color: return Color.WHITE, 220.0)
 	_scatter("Leaves", crown, mats.leaves, data.trees, tp, func(q) -> Color: var f := fposmod(q[0] * 7.3 + q[1] * 3.1, 1.0); return Color(0.85 + f * 0.4, 0.85 + f * 0.15, 0.8), 520.0)
 	for q in data.trees: _hit_box(Transform3D(Basis.IDENTITY, Vector3(q[0], 1, q[1])), Vector3(0.24, 2, 0.24))
-	# Street lamps.
-	s = Shape.new(); var g := Color(0.27, 0.3, 0.29); s.tube(Vector3.ZERO, Vector3(0, 5.2, 0), 0.07, g, 6, 0.045); s.tube(Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.1, g, 6); s.tube(Vector3(0, 5.15, 0), Vector3(0, 5.35, 1.0), 0.035, g); s.box(Vector3(0, 5.33, 1.2), Vector3(0.24, 0.1, 0.62), Color(0.62, 0.62, 0.56), 0.7)
+	# Street lamps. The map only knows some of them, so empty pavements and bridges get extra ones.
+	_more_lamps()
+	s = Shape.new(); var g := Color(0.27, 0.3, 0.29); s.tube(Vector3.ZERO, Vector3(0, 5.2, 0), 0.07, g, 6, 0.045); s.tube(Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.1, g, 6); s.tube(Vector3(0, 5.15, 0), Vector3(0, 5.35, 1.0), 0.035, g); s.box(Vector3(0, 5.33, 1.2), Vector3(0.26, 0.09, 0.66), g, 0.7); s.box(Vector3(0, 5.27, 1.2), Vector3(0.2, 0.03, 0.56), Color(1.0, 0.78, 0.5, 0.5))
 	_scatter("Lamps", s.done(), mats.paint, data.lamps, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1], q[2])), func(_q) -> Color: return Color.WHITE, 260.0)
+	var disc := PlaneMesh.new(); disc.size = Vector2(13, 13)
+	_scatter("LampPools", disc, mats.pool, data.lamps, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1] + 0.06, q[2]) + Basis(Vector3.UP, q[3]) * Vector3(0, 0, 1.2)), func(_q) -> Color: return Color.WHITE, 250.0, false)
+	for q in data.lamps: var l := Vector3(q[0], q[1] + 5.0, q[2]) + Basis(Vector3.UP, q[3]) * Vector3(0, 0, 1.2); lights.append([snappedf(l.x, 0.1), snappedf(l.y, 0.1), snappedf(l.z, 0.1), 1.0, 0.6, 0.28, 13.0])
 	for q in data.lamps: _hit_box(Transform3D(Basis.IDENTITY, Vector3(q[0], q[1] + 1, q[2])), Vector3(0.14, 2, 0.14))
-	# Parked cars, boxy like the ones in old games.
-	s = Shape.new(); var w := Color(1, 1, 1); var glass := Color(0.12, 0.14, 0.15); var dark := Color(0.07, 0.07, 0.07)
-	var ring := func(y: float, x: float, z0: float, z1: float) -> Array: return [Vector3(-x, y, z0), Vector3(-x, y, z1), Vector3(x, y, z1), Vector3(x, y, z0)]
-	s.hull(ring.call(0.26, 0.8, -2.05, 2.08), ring.call(0.62, 0.86, -2.15, 2.15), w, true); s.hull(ring.call(0.62, 0.86, -2.15, 2.15), ring.call(0.88, 0.8, -2.05, 2.08), w, true)
-	s.hull(ring.call(0.88, 0.77, -0.95, 1.5), ring.call(1.36, 0.62, -0.3, 1.05), glass, false); s.box(Vector3(0, 1.38, 0.375), Vector3(1.26, 0.05, 1.38), w)
-	for x: float in [-1.0, 1.0]:
-		s.tube(Vector3(x * 0.79, 0.88, -0.93), Vector3(x * 0.63, 1.37, -0.29), 0.035, w); s.tube(Vector3(x * 0.79, 0.88, 1.48), Vector3(x * 0.63, 1.37, 1.04), 0.045, w); s.tube(Vector3(x * 0.79, 0.88, 0.25), Vector3(x * 0.635, 1.37, 0.32), 0.035, w)
-		for z in [-1.32, 1.32]:
-			s.tube(Vector3(x * 0.68, 0.31, z), Vector3(x * 0.88, 0.31, z), 0.31, dark, 9); s.tube(Vector3(x * 0.87, 0.31, z), Vector3(x * 0.89, 0.31, z), 0.17, Color(0.55, 0.56, 0.56), 7)
-		s.box(Vector3(x * 0.6, 0.68, -2.12), Vector3(0.34, 0.15, 0.1), Color(0.95, 0.93, 0.8)); s.box(Vector3(x * 0.62, 0.68, 2.12), Vector3(0.3, 0.17, 0.1), Color(0.62, 0.08, 0.06)); s.box(Vector3(x * 0.92, 0.95, -0.72), Vector3(0.16, 0.12, 0.08), dark)
-	s.box(Vector3(0, 0.42, -2.14), Vector3(1.62, 0.16, 0.12), Color(0.2, 0.2, 0.2)); s.box(Vector3(0, 0.42, 2.14), Vector3(1.62, 0.16, 0.12), Color(0.2, 0.2, 0.2)); s.box(Vector3(0, 0.68, -2.15), Vector3(0.7, 0.1, 0.05), dark)
-	s.box(Vector3(0, 0.5, -2.21), Vector3(0.5, 0.11, 0.02), Color(0.95, 0.75, 0.12)); s.box(Vector3(0, 0.62, 2.16), Vector3(0.5, 0.11, 0.05), Color(0.95, 0.75, 0.12))
-	var paint := [Color(0.5, 0.12, 0.1), Color(0.75, 0.75, 0.72), Color(0.2, 0.24, 0.33), Color(0.16, 0.17, 0.17), Color(0.48, 0.5, 0.5), Color(0.27, 0.34, 0.28), Color(0.6, 0.55, 0.43), Color(0.33, 0.42, 0.5)]
-	_scatter("Cars", s.done(), mats.car, data.cars, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.02, q[1])), func(q) -> Color: return paint[int(q[3])], 240.0)
+	_furniture()
+	# Parked cars.
+	var w := Color(1, 1, 1); var cars := [_car(0), _car(1)]
+	for kind in 2: _scatter("Cars", cars[kind], mats.car, data.cars.filter(func(q) -> bool: return posmod(int(q[0] * 3.7 + q[1]), 2) == kind), func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.02, q[1])), func(q) -> Color: return Color(1, 1, 1, (q[3] + 1) / 16.0), 240.0)
 	for q in data.cars: _hit_box(Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.7, q[1])), Vector3(1.7, 1.4, 4.2))
 	# Parked bikes.
 	s = Shape.new(); var k := Color(0.09, 0.09, 0.09)
@@ -308,15 +327,174 @@ func _things() -> void:
 		for q in p:
 			var i := mid.lerp(q, 0.86); a.append(Vector3(i.x, -2.2, i.y)); b.append(Vector3(q.x, -0.7, q.y)); c.append(Vector3(q.x, 0.15, q.y)); var j := mid.lerp(q, 0.52); d.append(Vector3(j.x, 0.1, j.y)); e.append(Vector3(j.x, 1.9, j.y))
 		z.hull(a, b, Color(0.35, 0.13, 0.1), false); z.hull(b, c, hull, true); z.hull(d, e, Color(0.7, 0.67, 0.58), true)
+		for i in d.size(): # Warm cabin windows.
+			var one: Vector3 = d[i]; var two: Vector3 = d[(i + 1) % d.size()]; var far := one.distance_to(two)
+			for step in int(far / 2.2): var o := one.lerp(two, (step + 0.5) / int(far / 2.2)); z.tube(o + Vector3(0, 1.2, 0) - (two - one) / far * 0.35, o + Vector3(0, 1.2, 0) + (two - one) / far * 0.35, 0.2, Color(1.0, 0.72, 0.4, 0.5), 4)
 		z.tube(Vector3(mid.x, 0, mid.y), Vector3(mid.x, 9.5, mid.y), 0.09, Color(0.45, 0.33, 0.2), 5, 0.05)
 	for key in ships: _add(_chunk_node(key), "Ships", ships[key].done(), mats.paint)
+
+## Benches, bins, flower boxes and bollards on the pavements.
+func _furniture() -> void:
+	var wood := Color(0.36, 0.24, 0.15); var iron := Color(0.1, 0.11, 0.11); var shapes: Array[Shape] = []
+	for i in 4: shapes.append(Shape.new())
+	for i in 4: shapes[0].box(Vector3(0, 0.45, -0.18 + i * 0.12), Vector3(1.8, 0.045, 0.095), wood)
+	for i in 3: shapes[0].box(Vector3(0, 0.6 + i * 0.13, -0.27), Vector3(1.8, 0.095, 0.04), wood)
+	for x in [-0.75, 0.75]: shapes[0].box(Vector3(x, 0.22, 0), Vector3(0.06, 0.44, 0.42), iron); shapes[0].box(Vector3(x, 0.65, -0.3), Vector3(0.05, 0.5, 0.04), iron)
+	shapes[1].tube(Vector3(0, 0, 0), Vector3(0, 0.95, 0), 0.23, Color(0.13, 0.17, 0.15), 14, 0.26); shapes[1].tube(Vector3(0, 0.95, 0), Vector3(0, 1.05, 0), 0.28, iron, 14, 0.18); shapes[1].box(Vector3(0, 0.75, 0.24), Vector3(0.24, 0.1, 0.06), Color(0.02, 0.02, 0.02))
+	shapes[2].box(Vector3(0, 0.3, 0), Vector3(1.3, 0.6, 0.55), Color(0.3, 0.3, 0.29), 1.06); shapes[2].box(Vector3(0, 0.58, 0), Vector3(1.2, 0.06, 0.46), Color(0.1, 0.07, 0.05)); var rng := RandomNumberGenerator.new(); rng.seed = 12
+	for i in 26: var p := Vector3(rng.randf_range(-0.55, 0.55), 0.58, rng.randf_range(-0.18, 0.18)); shapes[2].tube(p, p + Vector3(rng.randf_range(-0.15, 0.15), rng.randf_range(0.2, 0.5), rng.randf_range(-0.12, 0.12)), 0.05, Color(0.13, 0.2, 0.08) * rng.randf_range(0.8, 1.6), 4, 0.01)
+	for i in 3: var x := -1.4 + i * 1.4; shapes[3].tube(Vector3(x, 0, 0), Vector3(x, 0.9, 0), 0.075, iron, 10, 0.065); shapes[3].tube(Vector3(x, 0.72, 0), Vector3(x, 0.79, 0), 0.08, Color(0.75, 0.75, 0.72), 10)
+	# Tables, chairs and a parasol in front of the houses.
+	var set_out := Shape.new(); var cane := Color(0.45, 0.31, 0.18)
+	for t in [-1.0, 1.0]:
+		set_out.tube(Vector3(t, 0, 0), Vector3(t, 0.72, 0), 0.03, iron, 6); set_out.tube(Vector3(t, 0, 0), Vector3(t, 0.02, 0), 0.2, iron, 12); set_out.tube(Vector3(t, 0.72, 0), Vector3(t, 0.75, 0), 0.34, cane, 18); set_out.tube(Vector3(t, 0.75, 0.05), Vector3(t, 0.83, 0.05), 0.035, Color(1.0, 0.62, 0.25, 0.5), 8)
+		for c in [-0.55, 0.55]:
+			set_out.box(Vector3(t + c, 0.45, 0), Vector3(0.4, 0.04, 0.4), cane); set_out.box(Vector3(t + c * 1.36, 0.72, 0), Vector3(0.04, 0.42, 0.4), cane)
+			for q in [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]: set_out.box(Vector3(t + c + q[0], 0.22, q[1]), Vector3(0.03, 0.44, 0.03), iron)
+	set_out.tube(Vector3(0, 0, 0), Vector3(0, 2.4, 0), 0.03, Color(0.75, 0.72, 0.65), 8); set_out.tube(Vector3(0, 2.0, 0), Vector3(0, 2.5, 0), 1.3, Color(0.5, 0.13, 0.1), 8, 0.03)
+	var terraces := []; var seat_rng := RandomNumberGenerator.new(); seat_rng.seed = 31
+	for b in bottoms:
+		var out: Vector3 = b[2]; out.y = 0; out = out.normalized(); var spot: Vector3 = b[0].lerp(b[1], seat_rng.randf_range(0.25, 0.75)) + out * 1.35; spot.y = 0
+		if b[0].distance_to(b[1]) < 8.0 or seat_rng.randf() > 0.4 or terraces.any(func(q) -> bool: return q[0].distance_to(spot) < 30.0) or not _is_free(Vector2(spot.x, spot.z)): continue
+		if not data.sidewalks.any(func(w) -> bool: return absf(w[0] - spot.x) < 60.0 and range(0, w.size() - 1, 4).any(func(i) -> bool: return Vector2(w[i], w[i + 1]).distance_to(Vector2(spot.x, spot.z)) < 7.0)): continue
+		var turn := Basis(Vector3.UP.cross(out), Vector3.UP, out); terraces.append([spot, turn]); _hit_box(Transform3D(turn, spot + Vector3.UP * 0.5), Vector3(3.4, 1, 0.7))
+	_scatter("Terraces", set_out.done(), mats.paint, terraces, func(q) -> Transform3D: return Transform3D(q[1], q[0]), func(_q) -> Color: return Color.WHITE, 110.0, false); print("terraces ", terraces.size())
+	var lists := [[], [], [], []]; var sizes := [Vector3(1.8, 0.9, 0.5), Vector3(0.5, 1, 0.5), Vector3(1.3, 0.8, 0.55), Vector3(0.2, 0.9, 0.2)]
+	for i in range(0, data.lamps.size()): # Each lamp has something standing a few steps further.
+		var q: Array = data.lamps[i]; if q[1] > 0.3 or rng.randf() < 0.25: continue
+		var turn := Basis(Vector3.UP, q[3]); var at := Vector3(q[0], 0, q[2]) + turn * Vector3(4.5 if i % 2 else -4.5, 0, -0.5); var kind: int = [0, 1, 2, 3, 1, 0][rng.randi() % 6]
+		var here := Vector2(at.x, at.z); if not _is_free(here): continue
+		lists[kind].append([at, turn]); 
+		for x in ([-1.4, 0.0, 1.4] if kind == 3 else [0.0]): _hit_box(Transform3D(turn, at + turn.x * x + Vector3.UP * 0.45), sizes[kind])
+	for i in 4: _scatter(["Benches", "Bins", "Flowers", "Bollards"][i], shapes[i].done(), mats.paint, lists[i], func(q) -> Transform3D: return Transform3D(q[1], q[0]), func(_q) -> Color: return Color.WHITE, 90.0, false)
+	print("furniture ", lists.map(func(l) -> int: return l.size()))
+## Nothing stands on a road, in a car, in a wall or in front of our shops.
+func _is_free(at: Vector2) -> bool:
+	for x in [-1.5, 0.0, 1.5]:
+		for y in [-1.5, 0.0, 1.5]:
+			if _surface_at(at + Vector2(x, y)) in [1, 2, 3, 6, 7]: return false # Only on pavement and grass.
+	for q in data.spots:
+		if absf(q[0] - at.x) < 4.0 and absf(q[2] - at.y) < 4.0: return false
+	if walks.is_empty(): # Every spot where people walk, in squares of 1 metre.
+		for w in data.sidewalks:
+			for i in range(0, w.size() - 3, 2):
+				var a := Vector2(w[i], w[i + 1]); var b := Vector2(w[i + 2], w[i + 3]); var steps := ceili(a.distance_to(b)) + 1
+				for step in steps + 1: walks[Vector2i(a.lerp(b, float(step) / steps).floor())] = true
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			if walks.has(Vector2i(at.floor()) + Vector2i(x, y)): return false
+	for q in data.customers:
+		if Vector2(q.x, q.z).distance_to(at) < 3.0: return false
+	for q in data.cars + data.bikes:
+		if Vector2(q[0], q[1]).distance_to(at) < 3.0: return false
+	for q in data.trees:
+		if Vector2(q[0], q[1]).distance_to(at) < 1.9: return false
+	for q in data.shops:
+		if Vector2(q.x, q.z).distance_to(at) < 11.0: return false
+	for b in bottoms:
+		if Geometry2D.get_closest_point_to_segment(at, Vector2(b[0].x, b[0].z), Vector2(b[1].x, b[1].z)).distance_to(at) < 1.1: return false
+	return true
+## What is on the ground: 0 pavement, 1 water, 2 road, 3 cycle path, 4 house, 5 grass, 6 brick, 7 bridge.
+func _surface_at(at: Vector2) -> int:
+	if surface == null: surface = Image.load_from_file(src + "/surface.png")
+	var x := floori(at.x - data.bounds[0]); var y := floori(at.y - data.bounds[2])
+	return surface.get_pixel(x, y).r8 if x >= 0 and y >= 0 and x < surface.get_width() and y < surface.get_height() else 1
+func _more_lamps() -> void:
+	data.lamps = data.lamps.filter(func(q) -> bool: return not _surface_at(Vector2(q[0], q[2])) in [2, 3, 6]) # No lamp where you ride.
+	data.cars = data.cars.filter(func(c) -> bool: return not data.lamps.any(func(q) -> bool: return Vector2(q[0], q[2]).distance_to(Vector2(c[0], c[1])) < 2.4))
+	var there := {}
+	var put := func(x: float, y: float, z: float, yaw: float, room: float) -> void:
+		var at := Vector2(x, z); var k := Vector2i((at / 30.0).floor())
+		for i in range(-1, 2):
+			for j in range(-1, 2):
+				for q in there.get(k + Vector2i(i, j), []):
+					if q.distance_to(at) < room: return
+		if room > 0.0 and data.cars.any(func(c) -> bool: return Vector2(c[0], c[1]).distance_to(at) < 3.2): return
+		there.get_or_add(k, []).append(at)
+		if room > 0.0: data.lamps.append([x, y, z, yaw])
+	for q in data.lamps: put.call(q[0], q[1], q[2], 0.0, 0.0)
+	var roads := {}
+	for q in data.spots: roads.get_or_add(Vector2i(floori(q[0] / 20.0), floori(q[2] / 20.0)), []).append(Vector2(q[0], q[2]))
+	for w in data.sidewalks:
+		for i in range(0, w.size() - 3, 2):
+			var a := Vector2(w[i], w[i + 1]); var b := Vector2(w[i + 2], w[i + 3])
+			for step in maxi(1, int(a.distance_to(b) / 10.0)):
+				var p := a.lerp(b, (step + 0.5) / maxi(1, int(a.distance_to(b) / 10.0))); var best := Vector2.INF; var k := Vector2i((p / 20.0).floor())
+				for x in range(-1, 2):
+					for y in range(-1, 2):
+						for r: Vector2 in roads.get(k + Vector2i(x, y), []):
+							if r.distance_to(p) < best.distance_to(p): best = r
+				if best == Vector2.INF or best.distance_to(p) < 5.0 or best.distance_to(p) > 18.0: continue
+				var d := (best - p).normalized(); p += d * 1.1; put.call(p.x, 0.0, p.y, atan2(d.x, d.y), 27.0)
+	for n in data.decks:
+		var e: Dictionary = data.decks[n]; var middle := (Vector2(e.a[0], e.a[1]) + Vector2(e.b[0], e.b[1])) / 2.0; var along := (Vector2(e.b[0], e.b[1]) - Vector2(e.a[0], e.a[1])).normalized()
+		for r in e.rails:
+			var p := Vector2(r[0], r[2]); var in_way := along.orthogonal(); in_way *= signf(in_way.dot(middle - p)); p += in_way * 0.35; put.call(p.x, r[1], p.y, atan2(in_way.x, in_way.y), 30.0)
+	print("lamps ", data.lamps.size())
+## One side of a car. The other side is the same, mirrored.
+func _half(rows: Array, side: float) -> Array:
+	var all := []
+	for r in rows:
+		var h := []
+		for p: Vector3 in r: h.append(Vector3(p.x * side, p.y, p.z))
+		if side > 0.0: h.reverse()
+		all.append(h)
+	return all
+## A car as a row of slices from nose to tail, each slice a rounded box. kind: 0 hatchback, 1 estate.
+func _car(kind: int) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var w := Color(1, 1, 1); var glass := Color(0.02, 0.025, 0.03); var dark := Color(0.035, 0.035, 0.04)
+	var grid := func(rows: Array, color: Callable) -> void:
+		for i in rows.size() - 1:
+			for j in rows[i].size() - 1:
+				for q in [[i, j], [i + 1, j], [i, j + 1], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
+					st.set_smooth_group(0); st.set_color(color.call(i, j)); st.add_vertex(rows[q[0]][q[1]])
+	# Body: z along the car, how wide, height of bonnet or belt line, height of the bottom.
+	var body := [[-2.1, 0.0, 0.43, 0.43], [-2.1, 0.62, 0.5, 0.36], [-2.08, 0.72, 0.6, 0.27], [-1.98, 0.81, 0.68, 0.22], [-1.75, 0.86, 0.76, 0.2], [-1.3, 0.885, 0.84, 0.19], [-0.95, 0.89, 0.9, 0.19], [0.0, 0.9, 0.93, 0.19], [1.0, 0.895, 0.95, 0.19], [1.5, 0.88, 0.96, 0.2], [1.85, 0.85, 0.95, 0.24], [2.02, 0.8, 0.9, 0.3], [2.07, 0.7, 0.8, 0.4], [2.07, 0.0, 0.6, 0.6]]
+	var rows := []
+	for b in body:
+		var r := []
+		for p in [[0.0, 1.0], [0.55, 1.0], [0.84, 0.97], [0.95, 0.86], [1.0, 0.6], [0.99, 0.3], [0.94, 0.1], [0.8, 0.0], [0.0, 0.0]]: r.append(Vector3(b[1] * p[0], lerpf(b[3], b[2], p[1]), b[0]))
+		rows.append(r)
+	for side in [1.0, -1.0]:
+		var half := _half(rows, side)
+		grid.call(half, func(_i: int, j: int) -> Color: return dark if (j if side < 0.0 else 7 - j) >= 6 else w)
+	# Glass house and roof.
+	var tail := 1.95 if kind == 1 else 1.72; var top := [[-0.98, 0.76, 0.9], [-0.62, 0.72, 1.14], [-0.25, 0.67, 1.36], [0.1, 0.65, 1.425], [0.7, 0.65, 1.435], [1.2, 0.64, 1.41], [tail - 0.42, 0.62, 1.35], [tail - 0.12, 0.66, 1.12], [tail, 0.72, 0.94]]
+	rows = []
+	for b in top:
+		var r := []
+		for p in [[0.0, 1.0], [0.8, 0.995], [0.95, 0.955], [1.0, 0.89]]: r.append(Vector3(b[1] * p[0], 0.9 + (b[2] - 0.9) * p[1], b[0]))
+		r.append(Vector3(lerpf(b[1], 0.82, 0.7), 0.9, b[0])); rows.append(r)
+	for side in [1.0, -1.0]:
+		var half := _half(rows, side)
+		grid.call(half, func(i: int, j: int) -> Color:
+			var k: int = j if side < 0.0 else 3 - j
+			if k == 3: return glass if i > 0 and i < 7 else w
+			if k == 2 and i > 0 and i < 7: return w
+			return glass if (i < 2 or i > 5) and k < 2 else w)
+	st.generate_normals(); var m := st.commit(); var s := Shape.new()
+	for x: float in [-1.0, 1.0]:
+		for z in [-1.32, 1.3]:
+			s.tube(Vector3(x * 0.67, 0.34, z), Vector3(x * 0.898, 0.34, z), 0.375, Color(0.01, 0.01, 0.01), 30); s.tube(Vector3(x * 0.66, 0.31, z), Vector3(x * 0.903, 0.31, z), 0.315, Color(0.045, 0.045, 0.05), 30); s.tube(Vector3(x * 0.85, 0.31, z), Vector3(x * 0.908, 0.31, z), 0.205, Color(0.4, 0.41, 0.43), 20)
+			for i in 5: var an := TAU * i / 5.0; s.tube(Vector3(x * 0.9, 0.31, z), Vector3(x * 0.9, 0.31 + cos(an) * 0.19, z + sin(an) * 0.19), 0.016, Color(0.16, 0.16, 0.17), 3)
+		s.box(Vector3(x * 0.53, 0.535, -2.055), Vector3(0.28, 0.085, 0.1), Color(0.75, 0.78, 0.78), 0.95); s.box(Vector3(x * 0.55, 0.7, 2.035), Vector3(0.22, 0.13, 0.09), Color(0.5, 0.03, 0.03), 0.95)
+		s.box(Vector3(x * 0.98, 0.98, -0.66), Vector3(0.18, 0.12, 0.09), w, 0.8); s.box(Vector3(x * 0.885, 0.79, 0.18), Vector3(0.03, 0.025, 0.16), dark)
+		s.box(Vector3(x * 0.79, 1.12, 0.33), Vector3(0.05, 0.44, 0.06), dark, 0.7)
+	s.box(Vector3(0, 0.44, -2.1), Vector3(1.0, 0.16, 0.06), dark); s.box(Vector3(0, 0.47, -2.14), Vector3(0.52, 0.11, 0.02), Color(0.95, 0.72, 0.1)); s.box(Vector3(0, 0.6, 2.08), Vector3(0.52, 0.11, 0.02), Color(0.95, 0.72, 0.1))
+	var both := SurfaceTool.new(); both.append_from(m, 0, Transform3D.IDENTITY); both.append_from(s.done(), 0, Transform3D.IDENTITY); return both.commit()
 
 # ------------------------------------------------------------------ landmarks
 func _landmarks() -> void:
 	var root := Node3D.new(); root.name = "Landmarks"; city.add_child(root)
 	# Erasmusbrug: legs lean back to a bend, then go almost straight up.
-	var s := Shape.new(); var pale := Color(0.74, 0.8, 0.83); var al := Vector3(0.821, 0, 0.571); var ac := Vector3(-0.571, 0, 0.821); var foot := Vector3(167, 0, 413)
+	var s := Shape.new(); var pale := Color(0.74, 0.8, 0.83, 0.8); var al := Vector3(0.821, 0, 0.571); var ac := Vector3(-0.571, 0, 0.821); var foot := Vector3(167, 0, 413)
 	var deck_y := func(d: float) -> float: var e: Dictionary = data.decks.Erasmusbrug; var A := Vector2(e.a[0], e.a[1]); var B := Vector2(e.b[0], e.b[1]); var p := foot + al * d; var u := (Vector2(p.x, p.z) - A).dot(B - A) / (B - A).length_squared(); return 9.0 * sin(PI * clampf(u, 0, 1)) ** 2
+	var at_rail := func(p: Vector3) -> Vector3: # The spot on the railing closest to p.
+		var best := Vector3.INF
+		for r in data.decks.Erasmusbrug.rails:
+			var q := Geometry3D.get_closest_point_to_segment(p, Vector3(r[0], r[1], r[2]), Vector3(r[3], r[4], r[5]))
+			if Vector2(q.x - p.x, q.z - p.z).length() < Vector2(best.x - p.x, best.z - p.z).length(): best = q
+		return best
 	var slab := func(p: Vector3, hx: float, hz: float) -> Array: return [p - al * hx - ac * hz, p - al * hx + ac * hz, p + al * hx + ac * hz, p + al * hx - ac * hz]
 	for side: float in [-1.0, 1.0]:
 		var a := foot + ac * side * 18.2 + Vector3.DOWN * 2.5; var bend := foot + al * 33 + ac * side * 2.2 + Vector3.UP * 76
@@ -326,10 +504,10 @@ func _landmarks() -> void:
 	s.hull(slab.call(foot + al * 97 + Vector3.DOWN * 3, 9, 21), slab.call(foot + al * 97 + Vector3.UP * 3.5, 9, 21), Color(0.5, 0.5, 0.47))
 	for side: float in [-1.0, 1.0]:
 		for i in 16:
-			var t := foot + al * (33.4 + i * 0.14) + ac * side * 1.4 + Vector3.UP * (82 + i * 3.1); var d := -28.0 - i * 15.4; s.tube(foot + al * d + ac * side * 16.6 + Vector3.UP * (deck_y.call(d) + 0.2), t, 0.13, Color(0.82, 0.85, 0.86), 4)
+			var t := foot + al * (33.4 + i * 0.14) + ac * side * 1.4 + Vector3.UP * (82 + i * 3.1); var d := -28.0 - i * 15.4; var low_end: Vector3 = at_rail.call(foot + al * d + ac * side * 16.6); s.tube(low_end + Vector3.UP * 0.2, t, 0.13, Color(0.82, 0.85, 0.86, 0.8), 4); s.box(low_end, Vector3(0.7, 0.9, 0.7), pale, 0.7)
 		for i in 4: s.tube(foot + al * (97 + i * 1.2) + ac * side * 15 + Vector3.UP * 3, foot + al * 36.6 + ac * side * 1.2 + Vector3.UP * (126 + i * 2), 0.32, pale, 5)
 	# Willemsbrug: two red gates.
-	var red := Color(0.68, 0.12, 0.1); var d2 := Vector3(-0.598, 0, -0.801); var c2 := Vector3(0.801, 0, -0.598)
+	var red := Color(0.68, 0.12, 0.1, 0.8); var d2 := Vector3(-0.598, 0, -0.801); var c2 := Vector3(0.801, 0, -0.598)
 	for q: Vector3 in [Vector3(862, 0, -368), Vector3(702, 0, -590)]:
 		for side: float in [-1.0, 1.0]:
 			s.tube(q + c2 * side * 19 + Vector3.DOWN * 3, q + c2 * side * 15 + Vector3.UP * 64, 1.7, red, 6, 1.2)
@@ -345,12 +523,12 @@ func _landmarks() -> void:
 			var a := Vector3(r[0], r[1], r[2]); var b := Vector3(r[3], r[4], r[5]); var up := Vector3.UP
 			s.tube(a + up * 1.1, b + up * 1.1, 0.04, Color(0.6, 0.64, 0.65), 4); s.tube(a + up * 0.6, b + up * 0.6, 0.02, Color(0.6, 0.64, 0.65), 3); s.tube(a, a + up * 1.1, 0.035, Color(0.6, 0.64, 0.65), 4)
 			_hit(a, PackedVector3Array([a, b, b + up * 1.3, a, b + up * 1.3, a + up * 1.3]))
-	_add(root, "Railings", s.done(), mats.paint, true, 400.0)
+	_add(root, "Railings", s.done(), mats.paint)
 	if data.marks.has("markthal"): _markthal(root)
 	_cube_houses(root)
 func _cube_houses(root: Node3D) -> void:
 	## Cubes of 7.5 metres that balance on one corner, each on its own pole.
-	var s := Shape.new(); var yellow := Color(0.78, 0.6, 0.17); var grey := Color(0.4, 0.41, 0.4); var glass := Color(0.13, 0.16, 0.18); var frame := Color(0.85, 0.84, 0.78)
+	var s := Shape.new(); var yellow := Color(0.78, 0.6, 0.17); var grey := Color(0.4, 0.41, 0.4); var glass := Color(0.13, 0.16, 0.18); var warm := Color(1.0, 0.72, 0.4, 0.5); var frame := Color(0.85, 0.84, 0.78)
 	for c in data.marks.cubes:
 		var mid := Vector3(c[0], 12.6, c[1]); var legs := []
 		for i in 3: var an: float = -c[2] + TAU * i / 3.0; legs.append(Vector3(cos(an) * sqrt(2.0 / 3.0), sqrt(1.0 / 3.0), sin(an) * sqrt(2.0 / 3.0)) * 7.5)
@@ -367,7 +545,7 @@ func _cube_houses(root: Node3D) -> void:
 					var h: float = w[2] + (0.025 if layer == 0 else 0.0); var pane := []
 					for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]: pane.append(low + a * (w[0] + e[0] * h) + b * (w[1] + e[1] * h) + out * (0.03 + layer * 0.03))
 					if flip: pane.reverse()
-					s.quad(pane[0], pane[1], pane[2], pane[3], frame if layer == 0 else glass)
+					s.quad(pane[0], pane[1], pane[2], pane[3], frame if layer == 0 else (warm if fposmod(c[0] * 7.7 + i * 3.1 + w[0] * 9.0, 1.0) < 0.45 else glass))
 		s.tube(Vector3(c[0], -0.1, c[1]), Vector3(c[0], 8.2, c[1]), 1.55, Color(0.52, 0.5, 0.46), 6); _hit_box(Transform3D(Basis.IDENTITY, Vector3(c[0], 1.5, c[1])), Vector3(2.6, 3, 2.6))
 	_add(root, "CubeHouses", s.done(), mats.paint)
 func _markthal(root: Node3D) -> void:
@@ -402,7 +580,7 @@ func _markthal(root: Node3D) -> void:
 		for j in 26:
 			var a := -0.97 + j * 0.0755; var A: Vector2 = out[i].lerp(out[i + 1], 0.25); var B: Vector2 = out[i].lerp(out[i + 1], 0.7); var n := Vector2(A.y - B.y, B.x - A.x).normalized() * 0.06
 			if (A + n).length() < A.length(): n = -n
-			windows.quad(at.call(A + n, a), at.call(B + n, a), at.call(B + n, a + 0.04), at.call(A + n, a + 0.04), Color(0.14, 0.17, 0.19))
+			windows.quad(at.call(A + n, a), at.call(B + n, a), at.call(B + n, a + 0.04), at.call(A + n, a + 0.04), Color(1.0, 0.74, 0.42, 0.5) if fposmod(i * 7.31 + j * 3.77, 1.0) < 0.35 else Color(0.14, 0.17, 0.19))
 	for m2 in [[s, "Markthal"], [inside, "MarkthalInside"], [windows, "MarkthalWindows"]]: _add(root, m2[1], m2[0].done(), mats.paint)
 	var stalls := Shape.new()
 	for i in 10:
@@ -415,20 +593,59 @@ func _markthal(root: Node3D) -> void:
 
 func _shops() -> void:
 	## A kapsalon shop against a real wall: counter, awning, sign and a bike rack.
-	var root := Node3D.new(); root.name = "Shops"; city.add_child(root); var font := FontFile.new(); font.load_bitmap_font(tex + "/pixel_font.fnt"); font.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_ENABLED; ResourceSaver.save(font, "res://city/pixel_font.res", ResourceSaver.FLAG_COMPRESS)
+	var root := Node3D.new(); root.name = "Shops"; city.add_child(root)
+	var letters := _letters("KAPSALON", 0.62)
 	for q in data.shops:
 		var shop := Node3D.new(); shop.name = "Shop"; root.add_child(shop, true); var n := Vector3(q.nx, 0, q.nz); shop.transform = Transform3D(Basis(Vector3.UP.cross(n), Vector3.UP, n), Vector3(q.x, 0, q.z))
 		var s := Shape.new(); var wood := Color(0.35, 0.23, 0.15); var dark := Color(0.12, 0.17, 0.15)
 		s.box(Vector3(0, 1.55, 0.12), Vector3(6.2, 3.1, 0.24), dark); s.box(Vector3(0, 0.5, 0.42), Vector3(4.4, 1.0, 0.5), Color(0.5, 0.12, 0.1)); s.box(Vector3(0, 1.04, 0.5), Vector3(4.6, 0.08, 0.75), wood); s.box(Vector3(0, 3.45, 0.3), Vector3(6.2, 0.85, 0.3), Color(0.1, 0.09, 0.08))
 		for i in 12: s.base = Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(-2.75 + i * 0.5, 2.72, 0.95)); s.box(Vector3.ZERO, Vector3(0.5, 0.05, 1.5), Color(0.62, 0.12, 0.1) if i % 2 else Color(0.85, 0.8, 0.68))
 		s.base = Transform3D.IDENTITY
+		for i in 13: var x := -3.0 + i * 0.5; s.box(Vector3(x, 2.95 - 0.18 * (1.0 - absf(fposmod(i, 6) - 3.0) / 3.0), 1.75), Vector3(0.07, 0.09, 0.07), Color(1.0, 0.8, 0.5, 0.5))
+		# On the counter: a real spit, sauce bottles, boxes and a till.
+		s.tube(Vector3(-1.75, 1.08, 0.5), Vector3(-1.75, 1.13, 0.5), 0.19, Color(0.55, 0.56, 0.57), 14); s.tube(Vector3(-1.75, 1.16, 0.5), Vector3(-1.75, 1.72, 0.5), 0.085, Color(0.5, 0.27, 0.13), 12, 0.17); s.tube(Vector3(-1.75, 1.1, 0.5), Vector3(-1.75, 1.86, 0.5), 0.012, Color(0.7, 0.7, 0.7), 6); s.box(Vector3(-1.98, 1.45, 0.42), Vector3(0.04, 0.74, 0.2), Color(1.0, 0.42, 0.12, 0.5))
+		for i in 3: s.tube(Vector3(-1.2 + i * 0.09, 1.08, 0.62), Vector3(-1.2 + i * 0.09, 1.24, 0.62), 0.03, [Color(0.7, 0.1, 0.06), Color(0.85, 0.82, 0.72), Color(0.75, 0.5, 0.08)][i], 8, 0.024); s.tube(Vector3(-1.2 + i * 0.09, 1.24, 0.62), Vector3(-1.2 + i * 0.09, 1.29, 0.62), 0.012, Color(0.8, 0.78, 0.7), 6, 0.004)
+		for i in 5: s.box(Vector3(1.55, 1.11 + i * 0.055, 0.5), Vector3(0.24, 0.05, 0.18), Color(0.66, 0.67, 0.68), 1.12)
+		s.box(Vector3(1.0, 1.17, 0.48), Vector3(0.3, 0.18, 0.26), Color(0.12, 0.12, 0.13), 0.85)
 		for x in [-2.95, 2.95]: s.box(Vector3(x, 0.9, 0.5), Vector3(0.7, 1.7, 0.05), Color(0.16, 0.16, 0.14)) # Menu boards.
 		for i in 5: s.tube(Vector3(4.2 + i * 0.75, 0, 1.0), Vector3(4.2 + i * 0.75, 0.75, 1.0), 0.03, Color(0.6, 0.62, 0.62)); s.tube(Vector3(4.2 + i * 0.75, 0.75, 1.0), Vector3(4.2 + i * 0.75, 0.75, 1.9), 0.03, Color(0.6, 0.62, 0.62)); s.tube(Vector3(4.2 + i * 0.75, 0.75, 1.9), Vector3(4.2 + i * 0.75, 0, 1.9), 0.03, Color(0.6, 0.62, 0.62))
-		_add(shop, "Front", s.done(), mats.paint); var b := BoxMesh.new(); b.size = Vector3(4.2, 1.35, 0.06); _add(shop, "Light", b, mats.glow, false, 0.0, Vector3(0, 1.78, 0.26))
-		var t := TextMesh.new(); t.text = "KAPSALON"; t.font = font; t.font_size = 16; t.pixel_size = 0.001
-		var l := Label3D.new(); l.name = "Sign"; l.text = "KAPSALON"; l.font = font; l.font_size = 16; l.pixel_size = 0.044; l.modulate = Color(1.0, 0.76, 0.25); l.outline_size = 0; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS; l.position = Vector3(0, 3.45, 0.47); shop.add_child(l)
-		var o := OmniLight3D.new(); o.name = "Glow"; o.light_color = Color(1, 0.72, 0.38); o.light_energy = 1.6; o.omni_range = 6.0; o.position = Vector3(0, 2.1, 1.6); o.distance_fade_enabled = true; o.distance_fade_begin = 60.0; shop.add_child(o)
+		_add(shop, "Front", s.done(), mats.paint); var b := QuadMesh.new(); b.size = Vector2(4.2, 1.5); _add(shop, "Kitchen", b, mats.kitchen, false, 0.0, Vector3(0, 1.8, 0.26))
+		_add(shop, "Sign", letters, mats.neon_shop, false, 300.0, Vector3(0, 3.45, 0.5))
+		var o := OmniLight3D.new(); o.name = "Glow"; o.light_color = Color(1, 0.72, 0.38); o.light_energy = 2.2; o.light_specular = 0.0; o.omni_range = 9.0; o.position = Vector3(0, 2.1, 1.6); o.distance_fade_enabled = true; o.distance_fade_begin = 60.0; shop.add_child(o)
 		_hit_box(shop.transform * Transform3D(Basis.IDENTITY, Vector3(0, 1, 0.35)), Vector3(6.2, 2, 0.7))
+
+# ------------------------------------------------------------------ neon signs on real walls
+func _letters(text: String, high: float) -> ArrayMesh:
+	var t := TextMesh.new(); t.text = text; t.font = ThemeDB.fallback_font; t.font_size = 64; t.pixel_size = high / 46.0; t.depth = 0.07; t.curve_step = 2.0
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t.surface_get_arrays(0)); return m
+func _neon() -> void:
+	## Signs hang where people walk past: on walls with a pavement in front of them.
+	var root := Node3D.new(); root.name = "Neon"; city.add_child(root); var rng := RandomNumberGenerator.new(); rng.seed = 8
+	var walked := {}
+	for w in data.sidewalks:
+		for i in range(0, w.size() - 1, 2): walked[Vector2i(floori(w[i] / 5.0), floori(w[i + 1] / 5.0))] = true
+	var meshes := {}; var taken: Array[Vector3] = []; var hues := NEON.keys(); var back := Shape.new()
+	for b in bottoms:
+		var out: Vector3 = b[2]; out.y = 0; out = out.normalized(); var mid: Vector3 = b[0].lerp(b[1], rng.randf_range(0.3, 0.7)); var busy := false
+		for d in [2.5, 5.0]: busy = busy or walked.has(Vector2i(floori((mid + out * d).x / 5.0), floori((mid + out * d).z / 5.0)))
+		if not busy or rng.randf() > 0.75: continue
+		var near := false
+		for t in taken: near = near or t.distance_to(mid) < 24.0
+		for q in data.shops: near = near or Vector3(q.x, 0, q.z).distance_to(mid) < 9.0
+		if near: continue
+		taken.append(mid); var word: String = WORDS[rng.randi() % WORDS.size()]; var hue: String = hues[rng.randi() % hues.size()]; var c: Color = NEON[hue]; var blade := word.length() < 7 and rng.randf() < 0.45
+		if blade: word = "\n".join(word.split(""))
+		var high := 0.55 if blade else rng.randf_range(0.55, 0.85)
+		if not meshes.has([word, high]): meshes[[word, high]] = _letters(word, high)
+		var m: ArrayMesh = meshes[[word, high]]; var size := m.get_aabb().size; var at := mid + Vector3.UP * (4.6 if blade else 3.55) + out * ((size.x / 2 + 0.35) if blade else 0.16)
+		var turn := Basis(Vector3.UP.cross(out), Vector3.UP, out)
+		if blade: turn = turn * Basis(Vector3.UP, PI / 2)
+		var sign := _add(root, "Sign", m, mats["neon_" + hue], false, 260.0); sign.transform = Transform3D(turn, at)
+		if blade: # Readable from both sides, with a dark board in between.
+			sign.position += turn.z * 0.1; var other := _add(root, "Sign", m, mats["neon_" + hue], false, 260.0); other.transform = Transform3D(turn * Basis(Vector3.UP, PI), at - turn.z * 0.1)
+			back.base = Transform3D(turn, at + Vector3.UP * m.get_aabb().get_center().y); back.box(Vector3.ZERO, Vector3(size.x + 0.25, size.y + 0.25, 0.12), Color(0.08, 0.08, 0.09))
+		var g := at + out * 0.9; lights.append([snappedf(g.x, 0.1), snappedf(g.y, 0.1), snappedf(g.z, 0.1), snappedf(c.r * 0.9, 0.01), snappedf(c.g * 0.9, 0.01), snappedf(c.b * 0.9, 0.01), 12.0])
+	_add(root, "Boards", back.done(), mats.paint, false); print("neon signs ", taken.size(), ", lights ", lights.size())
 
 func _collisions() -> void:
 	var body := StaticBody3D.new(); body.name = "Solid"; body.collision_layer = 1; body.collision_mask = 0; city.add_child(body); var n := 0

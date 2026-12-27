@@ -12,7 +12,9 @@ func walk_to(p: Vector3, near := 0.5):
 		var d: Vector3 = p - w.global_position; e.look.x = atan2(-d.x, -d.z); Input.action_press("pedal"); await physics_frame; t += 1.0 / 60
 	Input.action_release("pedal"); await wait(0.3); return t < 25.0
 func run():
-	seed(4); await wait(1.5); m = current_scene; await snap("menu"); m.get_node("Menu").close(); await wait(0.5)
+	seed(4); await wait(1.0)
+	while current_scene == null or not current_scene.get_node("Menu").visible: await process_frame
+	m = current_scene; await snap("menu"); m.get_node("Menu").close(); await wait(0.5)
 	var bike = m.get_node("Bike"); var d = m.get_node("Delivery"); var pk = m.get_node("Parking"); var hud = m.get_node("HUD"); var w = m.get_node("Walker")
 	if mode == "steal": pk.calm_risk = 1.0; pk.shady_risk = 1.0; pk.highest_risk = 1.0
 	var shop = d._shops[0]; pk.shady_person_here = true

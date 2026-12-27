@@ -96,6 +96,7 @@ func swap_bike() -> void:
 
 ## Puts you and your bike on the road closest to "place".
 func go_to(place: Vector3) -> void:
+	_hud.hide_find()
 	_put_on_road(_city.nearest_spot(place, true))
 
 
@@ -143,7 +144,10 @@ func _take_photo() -> void:
 	await RenderingServer.frame_post_draw
 	var folder := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("Rotterdam E-Bike")
 	DirAccess.make_dir_recursive_absolute(folder)
+	if not DirAccess.dir_exists_absolute(folder): # Windows sometimes protects Pictures.
+		folder = ProjectSettings.globalize_path("user://photos")
+		DirAccess.make_dir_recursive_absolute(folder)
 	var file := "%s.png" % Time.get_datetime_string_from_system().replace(":", "-")
-	get_viewport().get_texture().get_image().save_png(folder.path_join(file))
+	var result := get_viewport().get_texture().get_image().save_png(folder.path_join(file))
 	_hud.visible = true
-	_hud.show_message("Photo saved in Pictures / Rotterdam E-Bike")
+	_hud.show_message("Photo saved in " + folder if result == OK else "The photo could not be saved.")

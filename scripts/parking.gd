@@ -72,7 +72,8 @@ func get_on() -> void:
 		await _turn_key("Unlocking...")
 		is_locked = false
 	walker.stop_walking()
-	eyes.look.x = clampf(wrapf(eyes.look.x - bike.rotation.y, -PI, PI), -2.6, 2.6)
+	eyes.look.x = clampf(wrapf(eyes.look.x - bike.rotation.y, -PI, PI), -0.5, 0.5)
+	eyes.look.y = clampf(eyes.look.y, -0.1, 0.3)
 	bike.set_ridden(true)
 	hud.show_hint("")
 
@@ -93,12 +94,27 @@ func describe_risk() -> String:
 func try_to_steal() -> bool:
 	if is_locked or bike.is_ridden or randf() >= theft_risk(shady_person_here, bike.stats):
 		return false
-	# A new one is waiting a little further down the street.
-	var away := bike.global_position + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * 22.0
-	var spot := city.nearest_spot(away)
+	# A new one is waiting a little further down the same street, with nothing in between.
+	var spot := city.nearest_spot(bike.global_position)
+	var street := Vector3.FORWARD.rotated(Vector3.UP, spot.yaw) * (18.0 if randf() < 0.5 else -18.0)
+	var spot_street := spot.street
+	for far: float in [1.0, -1.0, 0.6, -0.6, 0.35, -0.35]:
+		var other := city.nearest_spot(bike.global_position + street * far)
+		if other.street != spot_street:
+			continue
+		var in_front := shop_here == null or shop_here.to_local(other.position).z > 2.5
+		if in_front and _can_see(walker.global_position, other.position):
+			spot = other
+			break
 	bike.place_at(spot.position + Vector3.UP * 0.1, Vector3.FORWARD.rotated(Vector3.UP, spot.yaw))
 	bike.set_ridden(false)
 	return true
+
+
+## True if no wall stands between two places.
+func _can_see(from: Vector3, to: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.6, to + Vector3.UP * 1.6, 1)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _distance() -> float:

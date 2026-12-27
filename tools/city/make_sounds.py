@@ -46,3 +46,7 @@ for bar in range(bars):
     for q in (1, 3): h = noise(.2, band(700, 3000, .3)); h = h/np.abs(h).max()*env(len(h), .003, .05); put(mus, t0+q*beat, h, .1)
 F = np.fft.rfft(mus); f = np.fft.rfftfreq(L, 1/SR); mus = np.fft.irfft(F/(1+(f/3400)**4), L); cr = np.zeros(L); cr[R.integers(0, L, 260)] = R.normal(0, 1, 260); mus += cr*.02
 save('music', np.tanh(mus*1.1), .6)
+# Rain on the street: a soft hiss, with loose drops on a gutter close by.
+x = noise(8, band(500, 5200, .35)); x = x/np.abs(x).max()*slow(len(x), 6, .7, 1); low = noise(8, band(90, 500, .5)); x += low/np.abs(low).max()*.35
+for _ in range(230): m = int(.03*SR); f = R.uniform(900, 3200); put(x, R.uniform(0, 8), np.sin(2*np.pi*f*np.arange(m)/SR*(1+np.arange(m)/m*.3))*env(m, .001, .006), R.uniform(.05, .3))
+save('rain', x, .6)

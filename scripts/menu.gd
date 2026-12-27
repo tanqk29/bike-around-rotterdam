@@ -9,8 +9,9 @@ extends CanvasLayer
 @export var sounds: Sounds
 @export var eyes: FirstPerson
 @export var hud: Hud
+@export var weather: Weather
 
-const CONTROLS := "W       Pedal, or walk\nS       Brake, or walk back\nA D     Steer, or choose an answer\nMouse   Look around\nE       Get off, get on, order, answer\nShift   Walk faster\nB       Bell (people like it)\nV       Look from behind the bike\nTab     Other bike (when standing still)\nR       Back to the road\nP       Take a photo\nEsc     Menu"
+const CONTROLS := "W\tPedal, or walk\nS\tBrake, or walk back\nA D\tSteer, or choose an answer\nMouse\tLook around\nE\tGet off, get on, order, answer\nShift\tWalk faster\nB\tBell (people like it)\nV\tLook from behind the bike\nTab\tOther bike (when standing still)\nR\tBack to the road\nP\tTake a photo\nEsc\tMenu"
 const CREDITS := "Streets, trees and lamps: © OpenStreetMap contributors (ODbL)\nBuildings: 3D BAG by TU Delft and 3DGI (CC BY 4.0), simplified\nInspired by BikeNYC"
 
 @onready var _pages: Control = $Pages
@@ -29,6 +30,7 @@ func _ready() -> void:
 	$Pages/Start/Buttons/Controls.pressed.connect(_show_page.bind("Controls"))
 	$Pages/Start/Buttons/Quit.pressed.connect(func() -> void: get_tree().quit())
 	$Back.pressed.connect(_show_page.bind("Start"))
+	$Pages/Controls/Text.tab_stops = PackedFloat32Array([110.0])
 	$Pages/Controls/Text.text = CONTROLS
 	$Credits.text = CREDITS
 	_map.gui_input.connect(_on_map_input)
@@ -36,10 +38,16 @@ func _ready() -> void:
 	_connect_slider("Music", sounds.music_volume, func(v: float) -> void: sounds.music_volume = v; SaveGame.write("music_volume", v))
 	_connect_slider("Sound", sounds.effects_volume, func(v: float) -> void: sounds.effects_volume = v; SaveGame.write("effects_volume", v))
 	_connect_slider("Mouse", SaveGame.read("mouse_speed", eyes.mouse_speed), func(v: float) -> void: eyes.mouse_speed = v; SaveGame.write("mouse_speed", v))
-	_connect_slider("Sharpness", SaveGame.read("sharpness", 1.0), func(v: float) -> void: get_viewport().scaling_3d_scale = v; SaveGame.write("sharpness", v))
+	_connect_slider("Sharpness", SaveGame.read("sharpness_3d", 0.57), func(v: float) -> void: get_viewport().scaling_3d_scale = v; SaveGame.write("sharpness_3d", v))
+	$Pages/Settings/Weather/Choice.select(weather.choice)
+	$Pages/Settings/Weather/Choice.item_selected.connect(func(choice: int) -> void:
+		weather.choose(choice)
+		SaveGame.write("weather", choice))
 	visible = false
 	for i in 3: # Let the game put everything in place first.
 		await get_tree().physics_frame
+	for i in 2: # And let the camera look at it.
+		await get_tree().process_frame
 	open()
 
 
@@ -81,6 +89,7 @@ func _show_page(page: String) -> void:
 		other.visible = other.name == page
 	$Back.visible = page != "Start"
 	$Credits.visible = page == "Start"
+	$Shade.modulate.a = 1.0 if page == "Start" else 1.45 # Darker, so you can read.
 	_update_text()
 	if page == "Start":
 		$Pages/Start/Buttons/Ride.grab_focus()
@@ -94,7 +103,8 @@ func _update_text() -> void:
 	$Pages/Start/Buttons/Finds.text = "Finds   %d of %d" % [finds.found.size(), Finds.PLACES.size()]
 	var lines: Array[String] = []
 	for place: Array in Finds.PLACES:
-		lines.append(place[0] if place[0] in finds.found else "? ? ?")
+		var street := city.nearest_spot(Vector3(place[1], 0, place[2])).street
+		lines.append(place[0] if place[0] in finds.found else "? ? ?   near " + street)
 	$Pages/Finds/Left.text = "\n".join(lines.slice(0, 15))
 	$Pages/Finds/Right.text = "\n".join(lines.slice(15))
 

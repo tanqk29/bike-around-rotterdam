@@ -14,6 +14,7 @@ X0, Y0 = 92900, 436400                 # This spot in the Netherlands is (0, 0) 
 MINX, MAXX, MINZ, MAXZ = -815, 966, -1087, 1061
 CHUNK = 160
 rng = random.Random(10)
+bay_count = 0
 
 d = json.load(open(DATA + '/osm.json', encoding='utf8'))
 nodes, ways, rels = {}, {}, []
@@ -320,7 +321,7 @@ for f in sorted(glob.glob(DATA + '/bagp/*.json')):
                         if ty == 'WallSurface' or abs(n[1]) < .15:
                             hl = math.hypot(n[0],n[2]) or 1; ax = (n[2]/hl, -n[0]/hl)     # along the wall, left to right seen from outside
                             us = [q[0]*ax[0]+q[2]*ax[1] for rg in rings for q in rg]; u0 = min(us); wl = max(us)-u0
-                            blank = wl < 2.0; nb = max(1, round(wl/bay)); k = nb/wl if wl > .01 else 1; uo = r.randint(0,3)
+                            blank = wl < 2.0; nb = max(1, round(wl/bay)); k = nb/wl if wl > .01 else 1; r.randint(0,3); uo = bay_count % 128; bay_count += nb   # Counting on around the corner: shops do not repeat.
                             if blank: k = 1/3.0
                             proj = [[((q[0]*ax[0]+q[2]*ax[1]-u0), q[1]) for q in rg] for rg in rings]
                             lay = L0 + (2 if blank else 0); uvf = lambda q, k=k: (uo+q[0]*k, q[1]/fl); col = tint + (lay,); kind = 'wall'
@@ -476,6 +477,25 @@ for w in ws:
     D,r,_ = nearest_road(*q, names=True, kinds=('asphalt','brick','clinker','cycle'), reach=30)
     if r and D < 9: customers.append(dict(x=round(q[0],2),z=round(q[1],2),nx=round(w[2],4),nz=round(w[3],4),street=r['name']))
 
+whole, sidewalks = sidewalks, []             # Cut the walks where they cross a house, water or a big bridge.
+for run in whole:
+    part = [run[0]]
+    for a,b in zip(run,run[1:]):
+        if any(at(a[0]+(b[0]-a[0])*u/4, a[1]+(b[1]-a[1])*u/4) in (HOUSE,WATER,DECK) for u in range(5)):
+            if len(part) > 7: sidewalks.append(part)
+            part = []
+        part.append(b)
+    if len(part) > 7: sidewalks.append(part)
+for nme, e in decks.items():                 # People also walk over the big bridges, close to the railing.
+    run = []
+    for a in e['rails']:
+        l = math.dist((a[0],a[2]),(a[3],a[5])); q = ((a[0]+a[3])/2-(a[5]-a[2])/l*1.3, (a[2]+a[5])/2+(a[3]-a[0])/l*1.3) if l > 1 else None
+        if q and at(*q) not in (WATER,HOUSE) and (not run or math.dist(q,run[-1]) < 12): run.append((round(q[0],2),round(q[1],2)))
+        else:
+            if len(run) > 7: sidewalks.append(run); print('bridge walk', nme, len(run), run[0], run[-1])
+            run = []
+    if len(run) > 7: sidewalks.append(run); print('bridge walk', nme, len(run), run[0], run[-1])
+
 # ---------------------------------------------------------------- street names and safe places to put the bike
 names, spots = [], []
 for r in roads:
@@ -484,6 +504,10 @@ for r in roads:
     if r['name']:
         if r['name'] not in names: names.append(r['name'])
         ni = names.index(r['name'])
+    middle = r['p'][len(r['p'])//2]; other = None if r['name'] else nearest_road(*middle, names=True)[1]
+    if other:                                # A path without a name borrows the name of the street next to it.
+        if other['name'] not in names: names.append(other['name'])
+        ni = names.index(other['name'])
     q = resample(r['p'], 9)
     for a,b in zip(q,q[1:]):
         if not inside_map(a,12): continue

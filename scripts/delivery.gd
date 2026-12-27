@@ -10,6 +10,7 @@ extends Node3D
 @export var parking: Parking
 @export var hud: Hud
 @export var sounds: Sounds
+@export var rider: Rider
 @export var kapsalon_scene: PackedScene
 
 @export_group("Rules")
@@ -41,6 +42,7 @@ var _locked_at_shop := false
 var _shop: Node3D
 var _shops: Array[Node3D] = []
 var _time := 0.0
+var _arms: MeshInstance3D ## Your arms, while you carry food.
 
 @onready var _customer: Person = $Customer
 @onready var _owner: Person = $ShopOwner
@@ -66,6 +68,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
+	if _arms == null:
+		_arms = rider.add_carrying_arms(_hand)
+	_arms.visible = food != null and food.get_parent() == _hand
 	_look_for_shops()
 	_animate_people()
 	_customer.visible = food != null
@@ -82,7 +87,7 @@ func _physics_process(delta: float) -> void:
 	if bike.is_ridden:
 		if bike.global_position.distance_to(_shop.global_position) < 11.0 and absf(bike.speed) < 1.5:
 			hud.show_hint("E   Get off for a kapsalon")
-	elif walker.global_position.distance_to(counter) < 2.0 and not hud.is_asking and not walker.is_busy:
+	elif walker.global_position.distance_to(counter) < 3.0 and not hud.is_asking and not walker.is_busy:
 		hud.show_hint("E   Order")
 		if Input.is_action_just_pressed("interact"):
 			_order()
@@ -157,7 +162,7 @@ func tip_for(warmth: float, tidiness: float, locked: bool) -> float:
 
 
 func change_money(euros: float) -> void:
-	money += euros
+	money = maxf(money + euros, 0.0) # You never owe anything.
 	SaveGame.write("money", money)
 	hud.show_money(money, deliveries)
 
@@ -189,7 +194,7 @@ func _animate_people() -> void:
 	_owner.visible = _shop != null
 	_shady.visible = _shop != null and parking.shady_person_here
 	if _shop:
-		_owner.global_transform = _shop.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0.7, 0.12, 0.36))
+		_owner.global_transform = _shop.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0.3, 0.12, 0.36))
 		_shady.global_transform = _shop.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.55), Vector3(8.6, 0, 1.3))
 		var breath := sin(_time * 1.6) * 0.006
 		_owner.pose(Vector3(0, 0.94, 0), Vector3(0, 1.46 + breath, 0), Vector3(-0.3, 1.04, -0.24), Vector3(0.3, 1.04, -0.24), Vector3(-0.11, 0.09, 0), Vector3(0.11, 0.09, 0))

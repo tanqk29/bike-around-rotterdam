@@ -1,13 +1,14 @@
 # Rotterdam E-Bike (working title)
 
-A chill first-person bike ride through the real centre of Rotterdam, in the style of
-an early-2000s console game. Deliver a kapsalon when you feel like it, or just look
+A chill first-person bike ride through the real centre of Rotterdam. The weather slowly
+changes between **sunset after rain** and a **rainy neon night**. Deliver a kapsalon when you feel like it, or just look
 around. A private hobby project, not for sale.
 
 ## Run it
 
 1. Open `Godot_v4.8-stable_win64.exe`, click **Import**, and choose `project.godot`.
-2. Press **F5** to play and **F8** to stop.
+2. Press **F5** to play and **F8** to stop. The game fills the whole screen; **Esc** opens
+   the menu, where you find **Quit**.
 
 | Action | Keyboard and mouse | Controller |
 |---|---|---|
@@ -32,6 +33,8 @@ around. A private hobby project, not for sale.
   decide: lock your bike (safe, but a smaller tip) or leave it (it may be stolen, and a
   new one costs 5 euros). The question tells you how risky it is. Somebody in a hoodie
   next to the racks is a bad sign.
+- **Weather.** It changes by itself every few minutes. In the menu, under Settings, you can
+  also choose one kind and keep it.
 - You cannot lose. Falling, swimming and theft are quickly over.
 
 ## What is where
@@ -49,7 +52,10 @@ around. A private hobby project, not for sale.
 | `scripts/delivery.gd`, `scripts/kapsalon.gd` | Orders, customers, pay, and the food itself |
 | `scripts/finds.gd` | The places to find, and their facts |
 | `scripts/lines.gd` | Everything people say |
-| `scripts/crowd.gd` | People on the pavements |
+| `scripts/weather.gd`, `scripts/mood.gd` | The weather, and what one kind of weather consists of |
+| `weather/` | The two moods: all their colours and amounts |
+| `scripts/street_lights.gd` | The few real lights that hop to the lamps near you |
+| `scripts/crowd.gd` | People on the pavements: 16 looks, and what they wear |
 | `scripts/person.gd`, `scripts/rider.gd`, `scripts/body_shapes.gd` | Bodies that can take any pose |
 | `scripts/city.gd` | Street names, brick streets, nearest road |
 | `scripts/hud.gd`, `scripts/round_map.gd`, `scripts/bar.gd`, `scripts/menu.gd` | The screen |
@@ -58,6 +64,10 @@ around. A private hobby project, not for sale.
 
 ## Things to try
 
+- **The atmosphere:** double-click `weather/sunset.tres` or `weather/neon_night.tres` and
+  change a colour, the mist, the rain or the glow.
+- **How fast the weather changes:** in `main.tscn`, click **Weather**.
+- **Too slow, or not sharp enough?** Move **Sharpness** in the menu, under Settings.
 - **More or less falling:** open `bike.tscn`, click **Bike**, change **Balance Help**.
 - **Theft:** in `main.tscn`, click **Parking**. All chances and costs are there.
 - **Pay and tips:** in `main.tscn`, click **Delivery**.
@@ -72,6 +82,7 @@ Only needed after changing something in `tools/city`. In Git Bash, from this fol
 ```
 python tools/city/download.py tools/_work/data
 python tools/city/prepare.py tools/_work/data
+python tools/city/surfaces.py tools/_work/tex
 python tools/city/textures.py tools/_work/tex
 godot --path . --script tools/city/build_city.gd -- tools/_work/data/out tools/_work/tex tools/city
 ```
@@ -82,5 +93,5 @@ godot --path . --script tools/city/build_city.gd -- tools/_work/data/out tools/_
 
 - Streets, trees and lamps: (c) OpenStreetMap contributors, ODbL.
 - Buildings: 3D BAG by TU Delft and 3DGI, CC BY 4.0, simplified.
-- Lines and place ideas: researched with Gemini. Ideas from BikeNYC and from the look
-  of the film "Your Way Out".
+- Lines and place ideas: researched with Gemini. Idea from BikeNYC. The look is
+  inspired by the game Stray.

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="Mood" format=3]
+
+[ext_resource type="Script" path="res://scripts/mood.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+top = Color(0.13, 0.25, 0.46, 1)
+middle = Color(0.5, 0.47, 0.6, 1)
+horizon = Color(1, 0.7, 0.47, 1)
+sun_glow = Color(1, 0.55, 0.2, 1)
+clouds = Color(0.78, 0.47, 0.46, 1)
+cloud_amount = 0.8
+light = Color(1, 0.64, 0.38, 1)
+light_energy = 3.6
+light_height = 12.0
+shade = Color(0.4, 0.5, 0.74, 1)
+shade_energy = 0.6
+haze = Color(0.68, 0.58, 0.56, 1)
+haze_amount = 0.0009
+mist = 0.0
+wetness = 0.7
+rain = 0.0
+lamps = 0.25
+exposure = 1.0
+glow = 0.45
+saturation = 1.0
+contrast = 1.1

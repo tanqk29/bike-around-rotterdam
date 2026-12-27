@@ -4,7 +4,7 @@ extends CanvasLayer
 ## functions, or ask() a question.
 
 const MESSAGE_SECONDS := 5.0
-const FIND_SECONDS := 9.0
+const FIND_SECONDS := 7.0
 
 ## True while a question is on the screen.
 var is_asking := false
@@ -51,6 +51,7 @@ func show_money(euros: float, deliveries: int) -> void:
 
 func show_order(text: String, distance: float) -> void:
 	_order.text = "%s   %d m" % [text, roundi(distance)] if text else ""
+	_order.visible = text != ""
 
 
 func show_message(text: String) -> void:
@@ -68,6 +69,11 @@ func show_find(place: String, fact: String, number: int, total: int) -> void:
 	$Find/Rows/Text.text = fact
 	$Find/Rows/Count.text = "Found %d of %d" % [number, total]
 	_find_left = FIND_SECONDS
+
+
+## Used when you jump to another place.
+func hide_find() -> void:
+	_find_left = 0.0
 
 
 ## Pass null when no food is being carried.

@@ -7,6 +7,8 @@ extends Node
 ## 0 = silent, 1 = full.
 var effects_volume := 0.8
 var music_volume := 0.45
+## How hard it rains, 0 to 1. Set by weather.gd.
+var rain := 0.0
 
 var _loops := {}
 
@@ -15,7 +17,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	effects_volume = SaveGame.read("effects_volume", effects_volume)
 	music_volume = SaveGame.read("music_volume", music_volume)
-	for sound: String in ["city", "wind", "tyres", "bricks", "music"]:
+	for sound: String in ["city", "wind", "tyres", "bricks", "music", "rain"]:
 		var wav: AudioStreamWAV = load("res://sounds/%s.wav" % sound)
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
@@ -33,6 +35,7 @@ func _process(delta: float) -> void:
 	_loops["tyres"].pitch_scale = 0.7 + rolling * 0.5
 	_loops["bricks"].pitch_scale = 0.55 + rolling * 0.55
 	_fade("city", 0.5 * effects_volume, delta)
+	_fade("rain", rain * 0.45 * effects_volume, delta)
 	_fade("wind", (0.05 + rolling * rolling * 0.4) * effects_volume, delta)
 	_fade("tyres", rolling * 0.32 * (1.0 - on_bricks * 0.4) * effects_volume, delta)
 	_fade("bricks", rolling * on_bricks * 0.4 * effects_volume, delta)

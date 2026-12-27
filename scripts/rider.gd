@@ -5,6 +5,8 @@ extends Person
 ## the bike's model.
 
 @export var bike: Bike
+## You never fly off faster than this, in metres per second.
+@export_range(1.0, 10.0, 0.5) var fall_speed := 3.5
 
 var _seat: Node3D
 var _grip_left: Node3D
@@ -16,15 +18,30 @@ var _back_angle := 0.0
 var _gloves: Array[MeshInstance3D] = []
 var _eye_height := 1.6
 var _eye_forward := 0.0
+var _own_torso: MeshInstance3D ## The same jacket, but leaning back, for first person.
 
 
 func _ready() -> void:
 	open_hands = false
 	super()
 	_add_gloves()
+	var shapes := BodyShapes.new()
+	shapes.torso(Transform3D.IDENTITY, outfit, woman, {no_neck = true})
+	_own_torso = MeshInstance3D.new()
+	_own_torso.mesh = shapes.finish()
+	_own_torso.material_override = (_parts["Torso"].get_child(0) as MeshInstance3D).material_override
+	_parts["Torso"].add_child(_own_torso)
 	bike.bike_changed.connect(_find_bike_parts)
 	bike.crashed.connect(func() -> void:
-		fall_over(bike.velocity * 0.9 + Vector3.UP * 1.5))
+		for glove in _gloves:
+			glove.visible = false
+		show_as_first_person(false) # So the falling body has a neck and a head.
+		fall_over((bike.velocity * 0.9).limit_length(fall_speed) + Vector3.UP * 1.2)
+		for i in 2: # The hands fall along with the arms.
+			var hand := _gloves[i].duplicate()
+			_falling["Forearm" + ["Left", "Right"][i]].add_child(hand)
+			hand.global_transform = _gloves[i].global_transform
+			hand.visible = true)
 
 
 func _physics_process(_delta: float) -> void:
@@ -51,16 +68,16 @@ func _physics_process(_delta: float) -> void:
 	for i in 2:
 		var hold := Transform3D(_grip_angle(), to_local(grips[i].global_position))
 		_gloves[i].transform = hold
+		_gloves[i].visible = true
 		wrists.append(hold * Vector3(0, 0.03, 0.1))
 	pose(hips, hips + back * TORSO, wrists[0], wrists[1], left_foot, right_foot)
 
 
-## First-person view hides the head and body, but keeps the arms and legs.
+## First-person view hides the head and the neck, but keeps the rest of you.
 func show_as_first_person(first_person: bool) -> void:
 	_parts["Head"].visible = not first_person
-	_parts["Torso"].visible = not first_person
-	for end: String in ["Left", "Right"]:
-		_parts["UpperArm" + end].visible = not first_person
+	_parts["Torso"].get_child(0).visible = not first_person
+	_own_torso.visible = first_person
 
 
 ## Where the eyes are, compared to the leaning part of the bike.
@@ -83,10 +100,25 @@ func _add_gloves() -> void:
 		var glove := MeshInstance3D.new()
 		glove.mesh = shapes.finish()
 		var material: ShaderMaterial = (_parts["Torso"].get_child(0) as MeshInstance3D).material_override.duplicate()
-		material.set_shader_parameter("shoes", Color(0.13, 0.12, 0.11))
+		material.set_shader_parameter("shoes", Color(0.36, 0.3, 0.25))
 		glove.material_override = material
 		add_child(glove)
 		_gloves.append(glove)
+
+
+## Your arms while you carry food on foot. "holder" is where the food hangs.
+func add_carrying_arms(holder: Node3D) -> MeshInstance3D:
+	var shapes := BodyShapes.new()
+	for side: float in [-1.0, 1.0]:
+		var elbow := Vector3(side * 0.24, -0.16, 0.34)
+		var wrist := Vector3(side * 0.135, 0.0, 0.1)
+		var turn := Basis(Quaternion(Vector3.FORWARD, elbow.direction_to(wrist))) * Basis(Vector3.RIGHT, -PI / 2.0)
+		shapes.forearm(Transform3D(turn, wrist - elbow.direction_to(wrist) * 0.12), 0, true, outfit, side)
+	var arms := MeshInstance3D.new()
+	arms.mesh = shapes.finish()
+	arms.material_override = (_parts["Torso"].get_child(0) as MeshInstance3D).material_override
+	holder.add_child(arms)
+	return arms
 
 
 func _find_bike_parts() -> void:

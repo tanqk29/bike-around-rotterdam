@@ -344,7 +344,33 @@ offset_right = 760.0
 offset_bottom = 30.0
 min_value = 0.5
 max_value = 1
-step = 0.05
+step = 0.01
+
+[node name="Weather" type="Control" parent="Pages/Settings"]
+offset_left = 120.0
+offset_top = 410.0
+offset_right = 900.0
+offset_bottom = 460.0
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="Pages/Settings/Weather"]
+offset_right = 420.0
+offset_bottom = 30.0
+theme_override_font_sizes/font_size = 22
+text = "Weather"
+
+[node name="Choice" type="OptionButton" parent="Pages/Settings/Weather"]
+offset_left = 430.0
+offset_top = -6.0
+offset_right = 760.0
+offset_bottom = 34.0
+theme_override_font_sizes/font_size = 20
+item_count = 3
+popup/item_0/text = "Changes by itself"
+popup/item_1/text = "Sunset after rain"
+popup/item_1/id = 1
+popup/item_2/text = "Rainy neon night"
+popup/item_2/id = 2
 
 [node name="Controls" type="Control" parent="Pages"]
 anchor_left = 0

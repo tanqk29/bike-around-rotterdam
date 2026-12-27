@@ -19,13 +19,20 @@ const HIP_WIDTH := 0.09
 @export var skin_color := Color(0.86, 0.66, 0.53)
 @export var hair_color := Color(0.13, 0.09, 0.07)
 @export var shoe_color := Color(0.16, 0.15, 0.15)
-@export_enum("Short hair", "Long hair", "Cap", "Headscarf") var head_style := 0
+@export var accent_color := Color(0.4, 0.2, 0.15) ## Hat, scarf or bag.
+@export var head_style := BodyShapes.Head.SHORT
+@export var outfit := BodyShapes.Outfit.JACKET
+@export var woman := false
+@export_range(0, 3) var face := 0
+@export var beard := false
+@export var glasses := false
 
 ## Body part name -> Node3D. Limbs point along their own Y axis.
 var _parts := {}
 ## The rider has gloved hands on the grips instead.
 var open_hands := true
 var _ragdoll: Node3D
+var _falling := {} ## Body part name -> its loose body, while falling.
 
 
 func _ready() -> void:
@@ -37,7 +44,7 @@ func pose(hips: Vector3, neck: Vector3, hand_left: Vector3, hand_right: Vector3,
 		ankle_left: Vector3, ankle_right: Vector3) -> void:
 	var spine := (neck - hips).normalized()
 	_place_between("Torso", hips, neck)
-	_parts["Head"].transform = Transform3D(Basis.IDENTITY, neck + spine * 0.04 + Vector3(0, 0.13, -0.02))
+	_parts["Head"].transform = Transform3D(Basis.IDENTITY, neck + spine * 0.04 + Vector3(0, 0.12, -0.02))
 
 	for side: float in [-1.0, 1.0]:
 		var end := "Left" if side < 0.0 else "Right"
@@ -64,7 +71,8 @@ func fall_over(start_velocity: Vector3) -> void:
 	add_child(_ragdoll)
 	_ragdoll.global_transform = Transform3D.IDENTITY
 
-	var bodies := {}
+	_falling = {}
+	var bodies := _falling
 	for part_name: String in _parts:
 		var part: Node3D = _parts[part_name]
 		part.visible = false
@@ -74,6 +82,7 @@ func fall_over(start_velocity: Vector3) -> void:
 		body.mass = 30.0 if part_name == "Torso" else 5.0
 		body.linear_damp = 0.3
 		body.angular_damp = 4.0
+		body.continuous_cd = true # Fast parts may not fly through a thin wall.
 		_ragdoll.add_child(body)
 		body.global_transform = part.global_transform.orthonormalized()
 		body.linear_velocity = start_velocity
@@ -127,8 +136,12 @@ func _place_between(part_name: String, from: Vector3, to: Vector3) -> void:
 
 ## Connects two ragdoll parts where they meet. "end" is which end of the second
 ## part: -0.5 = its start, 0 = its middle, 0.5 = the end of the first part instead.
+## The neck is stiffer than the rest, so the head does not fold away under the body.
 func _join(bodies: Dictionary, first: String, second: String, end: float) -> void:
-	var joint := PinJoint3D.new()
+	var joint: Joint3D = ConeTwistJoint3D.new() if second == "Head" else PinJoint3D.new()
+	if joint is ConeTwistJoint3D:
+		joint.set_param(ConeTwistJoint3D.PARAM_SWING_SPAN, 0.4)
+		joint.set_param(ConeTwistJoint3D.PARAM_TWIST_SPAN, 0.4)
 	_ragdoll.add_child(joint)
 	var part: Node3D = _parts[first] if end > 0.0 else _parts[second]
 	joint.global_position = part.to_global(Vector3(0, part.get_meta("length") * end, 0))
@@ -145,12 +158,14 @@ func _build_body() -> void:
 	material.set_shader_parameter("skin", skin_color)
 	material.set_shader_parameter("hair", hair_color)
 	material.set_shader_parameter("shoes", shoe_color)
+	material.set_shader_parameter("accent", accent_color)
+	material.set_shader_parameter("face", face)
 	var here := Transform3D.IDENTITY
-	_add_part("Torso", TORSO, 0.13, material, func(b: BodyShapes) -> void: b.torso(here))
-	_add_part("Head", 0.24, 0.1, material, func(b: BodyShapes) -> void: b.head(here, head_style))
+	_add_part("Torso", TORSO, 0.13, material, func(b: BodyShapes) -> void: b.torso(here, outfit, woman))
+	_add_part("Head", 0.24, 0.1, material, func(b: BodyShapes) -> void: b.head(here, head_style, woman, {beard = beard, glasses = glasses}))
 	for end: String in ["Left", "Right"]:
-		_add_part("UpperArm" + end, UPPER_ARM, 0.05, material, func(b: BodyShapes) -> void: b.upper_arm(here))
-		_add_part("Forearm" + end, FOREARM, 0.04, material, func(b: BodyShapes) -> void: b.forearm(here, 0, open_hands))
+		_add_part("UpperArm" + end, UPPER_ARM, 0.05, material, func(b: BodyShapes) -> void: b.upper_arm(here, 0, outfit))
+		_add_part("Forearm" + end, FOREARM, 0.04, material, func(b: BodyShapes) -> void: b.forearm(here, 0, open_hands, outfit, -1.0 if end == "Left" else 1.0))
 		_add_part("Thigh" + end, THIGH, 0.07, material, func(b: BodyShapes) -> void: b.thigh(here))
 		_add_part("Shin" + end, SHIN, 0.05, material, func(b: BodyShapes) -> void: b.shin(here))
 		_add_part("Foot" + end, 0.1, 0.045, material, func(b: BodyShapes) -> void: b.shoe(here))

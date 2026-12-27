@@ -1,6 +1,6 @@
 class_name Bar
 extends Control
-## A bar made of little blocks, like in old console games.
+## A bar made of little blocks.
 
 @export_range(0.0, 1.0, 0.01) var level := 1.0:
 	set(value):

@@ -53,7 +53,8 @@ func _turn_head(turn: Vector2) -> void:
 	look += turn
 	look.y = clampf(look.y, -1.3, 1.3)
 	if bike.is_ridden:
-		look.x = clampf(look.x, -2.6, 2.6)
+		look.x = clampf(look.x, -3.0, 3.0)
+		look.y = maxf(look.y, -0.7) # Far enough to see your knees.
 	_rested = 0.0
 
 
@@ -62,7 +63,8 @@ func _ride(delta: float) -> void:
 		look = look.lerp(Vector2.ZERO, 1.0 - exp(-look_back_speed * delta))
 	var body := bike.leaning_part().get_global_transform_interpolated()
 	var heading := bike.get_global_transform_interpolated().basis.get_euler().y
-	global_position = body * (rider.eye_position() + Vector3(0, 0, eyes_back))
+	var bent := clampf(-look.y / 0.7, 0.0, 1.0) * 0.24 # Your head comes forward when you look down.
+	global_position = body * (rider.eye_position() + Vector3(0, 0, eyes_back - bent))
 	basis = Basis(Vector3.UP, heading + look.x) \
 			* Basis(Vector3.RIGHT, clampf(look.y - deg_to_rad(look_down), -1.4, 1.3)) \
 			* Basis(Vector3.BACK, -bike.lean * lean_along * cos(look.x))

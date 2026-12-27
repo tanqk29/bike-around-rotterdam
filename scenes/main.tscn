@@ -19,12 +19,16 @@
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="hud"]
 [ext_resource type="PackedScene" path="res://scenes/menu.tscn" id="menu"]
 [ext_resource type="PackedScene" path="res://scenes/kapsalon.tscn" id="kapsalon"]
-[ext_resource type="FontFile" path="res://city/pixel_font.res" id="font"]
+[ext_resource type="Script" path="res://scripts/weather.gd" id="weather"]
+[ext_resource type="Script" path="res://scripts/street_lights.gd" id="lights"]
+[ext_resource type="Resource" path="res://weather/sunset.tres" id="sunset"]
+[ext_resource type="Resource" path="res://weather/neon_night.tres" id="night"]
 [ext_resource type="Material" path="res://city/textures/mat_sky.res" id="sky"]
 
 [sub_resource type="Sky" id="Sky"]
 sky_material = ExtResource("sky")
-radiance_size = 1
+radiance_size = 2
+process_mode = 2
 
 [sub_resource type="Environment" id="Environment"]
 background_mode = 2
@@ -35,14 +39,58 @@ ambient_light_energy = 0.55
 tonemap_mode = 2
 tonemap_white = 1.6
 glow_enabled = true
-glow_intensity = 0.35
+glow_intensity = 0.6
+glow_bloom = 0.04
+glow_hdr_threshold = 1.0
+ssr_enabled = true
+ssr_max_steps = 32
+ssr_fade_in = 0.1
+ssr_fade_out = 1.5
+volumetric_fog_albedo = Color(0.8, 0.8, 0.9, 1)
+volumetric_fog_length = 70.0
+volumetric_fog_ambient_inject = 0.3
 fog_enabled = true
 fog_light_color = Color(0.66, 0.65, 0.56, 1)
 fog_density = 0.00085
 fog_sky_affect = 0.0
+fog_aerial_perspective = 0.5
 adjustment_enabled = true
 adjustment_contrast = 1.08
 adjustment_saturation = 0.82
+
+[sub_resource type="ParticleProcessMaterial" id="RainFall"]
+emission_shape = 3
+emission_box_extents = Vector3(14, 3, 14)
+direction = Vector3(0.08, -1, 0.03)
+spread = 1.5
+initial_velocity_min = 11.0
+initial_velocity_max = 14.0
+gravity = Vector3(0, 0, 0)
+
+[sub_resource type="Gradient" id="SoftGradient"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="SoftDrop"]
+gradient = SubResource("SoftGradient")
+width = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="RainDrop"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+billboard_mode = 2
+albedo_color = Color(0.7, 0.76, 0.92, 0.2)
+albedo_texture = SubResource("SoftDrop")
+distance_fade_mode = 1
+distance_fade_min_distance = 0.8
+distance_fade_max_distance = 4.0
+
+[sub_resource type="QuadMesh" id="RainStreak"]
+material = SubResource("RainDrop")
+size = Vector2(0.026, 0.42)
 
 [sub_resource type="SphereShape3D" id="CameraBall"]
 radius = 0.2
@@ -59,9 +107,9 @@ albedo_color = Color(1, 0.78, 0.2, 0.9)
 
 [sub_resource type="TorusMesh" id="Hexagon"]
 material = SubResource("Glow")
-inner_radius = 1.05
-outer_radius = 1.25
-rings = 6
+inner_radius = 1.14
+outer_radius = 1.2
+rings = 40
 ring_segments = 4
 
 [sub_resource type="StandardMaterial3D" id="FindGlow"]
@@ -103,12 +151,17 @@ script = ExtResource("city")
 [node name="Buildings" parent="City" instance=ExtResource("cityscene")]
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
+light_specular = 0.0
 rotation_edit_mode = 0
 rotation_degrees = Vector3(-38, -125, 0)
-light_color = Color(1, 0.93, 0.78, 1)
-light_energy = 1.5
+light_color = Color(1, 0.62, 0.34, 1)
+light_energy = 2.4
+light_angular_distance = 0.6
 shadow_enabled = true
-directional_shadow_max_distance = 110.0
+directional_shadow_mode = 1
+directional_shadow_split_1 = 0.22
+directional_shadow_blend_splits = false
+directional_shadow_max_distance = 85.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")
@@ -136,7 +189,7 @@ rider = NodePath("../Bike/Visual/Rider")
 walker = NodePath("../Walker")
 
 [node name="Hand" type="Marker3D" parent="FirstPerson"]
-position = Vector3(0.24, -0.3, -0.55)
+transform = Transform3D(0.72, 0, 0, 0, 0.72, 0, 0, 0, 0.72, 0.22, -0.27, -0.55)
 
 [node name="ChaseCamera" type="Node3D" parent="." node_paths=PackedStringArray("bike")]
 script = ExtResource("chase")
@@ -154,10 +207,9 @@ far = 2200.0
 
 [node name="Speedometer" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -10, 0)
-pixel_size = 0.0022
+pixel_size = 0.0011
 text = "0"
-font = ExtResource("font")
-font_size = 16
+font_size = 32
 outline_size = 0
 modulate = Color(1, 0.76, 0.25, 1)
 
@@ -166,13 +218,57 @@ position = Vector3(0, 0, -0.009)
 cast_shadow = 0
 mesh = SubResource("ScreenBox")
 
+[node name="Headlight" type="SpotLight3D" parent="Speedometer"]
+transform = Transform3D(1, 0, 0, 0, 0.898794, -0.438371, 0, 0.438371, 0.898794, 0, -0.2, -0.62)
+light_color = Color(1, 0.84, 0.62, 1)
+light_energy = 0.0
+light_volumetric_fog_energy = 0.4
+light_specular = 0.0
+spot_range = 32.0
+spot_attenuation = 1.0
+spot_angle = 30.0
+spot_angle_attenuation = 1.4
+
+[node name="HandGlow" type="OmniLight3D" parent="Speedometer/Headlight"]
+position = Vector3(0, 0.75, 0.35)
+light_color = Color(1, 0.8, 0.58, 1)
+light_energy = 0.0
+light_specular = 0.2
+omni_range = 1.5
+
+[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("world", "sun", "headlight", "hud", "sounds")]
+script = ExtResource("weather")
+sunset = ExtResource("sunset")
+night = ExtResource("night")
+world = NodePath("../WorldEnvironment")
+sun = NodePath("../Sun")
+headlight = NodePath("../Speedometer/Headlight")
+hud = NodePath("../HUD")
+sounds = NodePath("../Sounds")
+
+[node name="Rain" type="GPUParticles3D" parent="Weather"]
+cast_shadow = 0
+emitting = false
+amount = 5000
+lifetime = 0.8
+preprocess = 0.8
+visibility_aabb = AABB(-20, -20, -20, 40, 40, 40)
+process_material = SubResource("RainFall")
+draw_pass_1 = SubResource("RainStreak")
+
+[node name="StreetLights" type="Node3D" parent="." node_paths=PackedStringArray("weather", "city")]
+script = ExtResource("lights")
+weather = NodePath("../Weather")
+city = NodePath("../City")
+
 [node name="Sounds" type="Node" parent="." node_paths=PackedStringArray("bike")]
 script = ExtResource("sounds")
 bike = NodePath("../Bike")
 
-[node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("city")]
+[node name="Crowd" type="Node3D" parent="." node_paths=PackedStringArray("city", "weather")]
 script = ExtResource("crowd")
 city = NodePath("../City")
+weather = NodePath("../Weather")
 
 [node name="HUD" parent="." instance=ExtResource("hud")]
 
@@ -198,8 +294,9 @@ visible = false
 cast_shadow = 0
 mesh = SubResource("Cone")
 
-[node name="Delivery" type="Node3D" parent="." node_paths=PackedStringArray("city", "bike", "walker", "eyes", "parking", "hud", "sounds")]
+[node name="Delivery" type="Node3D" parent="." node_paths=PackedStringArray("city", "bike", "walker", "eyes", "parking", "hud", "sounds", "rider")]
 script = ExtResource("delivery")
+rider = NodePath("../Bike/Visual/Rider")
 city = NodePath("../City")
 bike = NodePath("../Bike")
 walker = NodePath("../Walker")
@@ -222,7 +319,8 @@ skin_color = Color(0.72, 0.52, 0.4, 1)
 script = ExtResource("person")
 jacket_color = Color(0.1, 0.1, 0.11, 1)
 trousers_color = Color(0.13, 0.13, 0.15, 1)
-head_style = 3
+head_style = 4
+outfit = 2
 
 [node name="Ring" type="Node3D" parent="Delivery"]
 visible = false
@@ -234,7 +332,8 @@ cast_shadow = 0
 mesh = SubResource("Hexagon")
 
 [node name="Cone" type="MeshInstance3D" parent="Delivery/Ring"]
-position = Vector3(0, 2.35, 0)
+position = Vector3(0, 2.6, 0)
+transparency = 0.35
 cast_shadow = 0
 mesh = SubResource("Cone")
 
@@ -250,7 +349,8 @@ sounds = NodePath("../Sounds")
 cast_shadow = 0
 mesh = SubResource("FindHexagon")
 
-[node name="Menu" parent="." node_paths=PackedStringArray("main", "city", "finds", "delivery", "sounds", "eyes", "hud") instance=ExtResource("menu")]
+[node name="Menu" parent="." node_paths=PackedStringArray("main", "city", "finds", "delivery", "sounds", "eyes", "hud", "weather") instance=ExtResource("menu")]
+weather = NodePath("../Weather")
 hud = NodePath("../HUD")
 main = NodePath("..")
 city = NodePath("../City")

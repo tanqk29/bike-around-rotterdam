@@ -6,6 +6,7 @@ extends Node3D
 
 const CELL := 40.0
 const BRICK := 6 ## Colour of brick streets in city/surface.png.
+const BRIDGE := 7 ## Colour of the two big bridges.
 
 ## A place on the road. "yaw" is the direction of the street.
 class Spot:
@@ -17,11 +18,14 @@ class Spot:
 var shops: Array = []
 var customers: Array = []
 var sidewalks: Array[PackedVector2Array] = []
+## Every street lamp and neon sign: x, y, z, red, green, blue, reach.
+var lights: Array = []
 ## West, east, north and south edge, in metres.
 var bounds: Array = []
 
 var _spots := {} # Map square -> the road spots in it, so searching is quick.
 var _surface: Image
+var _bridges: Array = [] # Both ends, and the height of the big bridges.
 
 
 func _ready() -> void:
@@ -29,13 +33,15 @@ func _ready() -> void:
 	shops = info.shops
 	customers = info.customers
 	bounds = info.bounds
+	lights = info.lights
 	for s: Array in info.spots:
 		var spot := Spot.new()
 		spot.position = Vector3(s[0], s[1], s[2])
 		spot.yaw = s[3]
-		spot.street = info.names[int(s[4])]
+		spot.street = info.names[int(s[4])] if s[4] >= 0 else ""
 		spot.is_calm = s[5] > 0
 		_spots.get_or_add(_square(spot.position), []).append(spot)
+	_bridges = info.bridges
 	for numbers: Array in info.sidewalks:
 		var path := PackedVector2Array()
 		for i in range(0, numbers.size() - 1, 2):
@@ -45,11 +51,29 @@ func _ready() -> void:
 
 
 func is_brick(place: Vector3) -> bool:
+	return _surface_at(Vector2(place.x, place.z)) == BRICK
+
+
+func _surface_at(place: Vector2) -> int:
 	var x := int(place.x - bounds[0])
-	var y := int(place.z - bounds[2])
+	var y := int(place.y - bounds[2])
 	if x < 0 or y < 0 or x >= _surface.get_width() or y >= _surface.get_height():
-		return false
-	return _surface.get_pixel(x, y).r8 == BRICK
+		return -1
+	return _surface.get_pixel(x, y).r8
+
+
+## How high the pavement is. Only the two big bridges are not flat.
+func bridge_height(place: Vector2) -> float:
+	if _surface_at(place) != BRIDGE:
+		return 0.0
+	for bridge: Dictionary in _bridges:
+		var from := Vector2(bridge.a[0], bridge.a[1])
+		var along := Vector2(bridge.b[0], bridge.b[1]) - from
+		var part := (place - from).dot(along) / along.length_squared()
+		var aside := absf((place - from).cross(along.normalized()))
+		if part > 0.0 and part < 1.0 and aside < 40.0: # Really on this bridge, not the other one.
+			return bridge.h * pow(sin(PI * part), 2.0)
+	return 0.0
 
 
 func is_outside(place: Vector3) -> bool:
