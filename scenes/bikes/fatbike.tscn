@@ -1,5 +1,7 @@
 [gd_scene format=4]
 
+[ext_resource type="Texture2D" path="res://scenes/bikes/drops.png" id="drops"]
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hrwyl"]
 resource_name = "Paint"
 albedo_color = Color(0.31, 0.455, 0.56, 1)
@@ -8,6 +10,11 @@ roughness = 0.34
 clearcoat_enabled = true
 clearcoat = 0.5
 clearcoat_roughness = 0.2
+normal_enabled = true
+normal_scale = 0.35
+normal_texture = ExtResource("drops")
+uv1_scale = Vector3(12, 12, 12)
+uv1_triplanar = true
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_2u3em"]
 resource_name = "FrameTubes"
@@ -35,6 +42,11 @@ resource_name = "Black"
 albedo_color = Color(0.045, 0.045, 0.048, 1)
 metallic = 0.2
 roughness = 0.45
+normal_enabled = true
+normal_scale = 0.35
+normal_texture = ExtResource("drops")
+uv1_scale = Vector3(12, 12, 12)
+uv1_triplanar = true
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_5v2o8"]
 resource_name = "Axle"
@@ -86,6 +98,11 @@ _surfaces = [{
 resource_name = "Leather"
 albedo_color = Color(0.04, 0.04, 0.043, 1)
 roughness = 0.48
+normal_enabled = true
+normal_scale = 0.35
+normal_texture = ExtResource("drops")
+uv1_scale = Vector3(12, 12, 12)
+uv1_triplanar = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uqeek"]
 resource_name = "Seam"

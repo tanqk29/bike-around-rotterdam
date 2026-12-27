@@ -4,7 +4,9 @@ extends SceneTree
 
 const Shape := preload("shape.gd")
 const Squares := preload("squares.gd")
-const HIDE_AT := {mark = 260.0, kerb = 260.0, path = 500.0, rail = 260.0} # metres
+const Car := preload("car.gd")
+const Details := preload("details.gd")
+const HIDE_AT := {mark = 260.0, kerb = 260.0, gutter = 120.0, path = 500.0, rail = 260.0} # metres
 const PAINTS := [Color(0.5, 0.12, 0.1), Color(0.75, 0.75, 0.72), Color(0.2, 0.24, 0.33), Color(0.16, 0.17, 0.17), Color(0.48, 0.5, 0.5), Color(0.27, 0.34, 0.28), Color(0.6, 0.55, 0.43), Color(0.33, 0.42, 0.5)] # Colours of parked cars.
 const NEON := {pink = Color(1.0, 0.2, 0.45), blue = Color(0.15, 0.7, 1.0), amber = Color(1.0, 0.6, 0.18), violet = Color(0.6, 0.3, 1.0), green = Color(0.25, 1.0, 0.55), cream = Color(1.0, 0.82, 0.55)}
 const WORDS := ["BAR", "CAFÉ", "010", "HOTEL", "OPEN", "ROFFA", "TATTOO", "JAZZ", "CLUB", "WELKOM", "24 UUR", "DANSEN", "LIVE", "NACHTWINKEL", "BIOSCOOP", "MAAS", "ROTTERDAM", "KARAOKE", "GEZELLIG", "KUNST"]
@@ -36,7 +38,7 @@ func _initialize() -> void:
 	_streets_and_houses(); print("houses ", Time.get_ticks_msec() - t)
 	_ground(); print("ground ", Time.get_ticks_msec() - t)
 	_things(); print("things ", Time.get_ticks_msec() - t)
-	_landmarks(); _shops(); _neon(); print("landmarks ", Time.get_ticks_msec() - t)
+	_landmarks(); _shops(); _neon(); _on_the_walls(); print("landmarks ", Time.get_ticks_msec() - t)
 	_collisions()
 	var p := PackedScene.new(); _own(city); p.pack(city)
 	print("save ", ResourceSaver.save(p, "res://city/city.scn", ResourceSaver.FLAG_COMPRESS))
@@ -85,20 +87,24 @@ func _make_materials() -> void:
 	var walls := ["w_red", "w_yellow", "w_dark", "w_concrete", "w_stone", "w_metal"]; var bumps := _picture("bumps")
 	_shader_mat("wall", "wall", {fronts = _pictures("fronts", fronts, ""), fronts_n = _pictures("fronts_n", fronts, "_n"), walls = _pictures("walls", walls, ""), walls_n = _pictures("walls_n", walls, "_n"), bumps = bumps})
 	var sizes := {asphalt = 3.2, cycle = 3.2, tiles = 2.4, brick = 2.4, clinker = 2.4, grass = 3.0, path = 2.5, kerb = 3.0, deck = 3.2}
-	for k in sizes: _shader_mat(k, "ground", {picture = _picture(k), picture_n = _picture(k + "_n"), bumps = bumps, metres = sizes[k], puddles = 0.35 if k == "grass" else 1.0})
+	for k in sizes: _shader_mat(k, "ground", {picture = _picture(k), picture_n = _picture(k + "_n"), bumps = bumps, metres = sizes[k], puddles = {grass = 0.35, deck = 0.6}.get(k, 1.0)})
 	_shader_mat("mark", "ground", {picture = load("res://city/textures/deck.res"), picture_n = load("res://city/textures/deck_n.res"), bumps = bumps, metres = 3.2, tint = Color(1.45, 1.44, 1.4)})
-	_shader_mat("roof", "roof", {flat_roof = _picture("roof_flat"), tiles = _picture("roof_tiles")})
-	_shader_mat("water", "water", {bumps = bumps})
+	_shader_mat("roof", "roof", {flat_roof = _picture("roof_flat"), tiles = _picture("roof_tiles"), bumps = bumps})
+	_shader_mat("water", "water", {bumps = bumps}); _shader_mat("bark", "bark", {bumps = bumps}); _plain("sign_white", Color(0.9, 0.9, 0.88), 0.5)
 	_shader_mat("leaves", "leaves", {picture = _picture("leaves")})
 	_shader_mat("sky", "sky", {clouds = _picture("clouds")})
-	for k in ["concrete", "quay"]:
+	_shader_mat("quay", "quay", {picture = _picture("quay"), picture_n = _picture("quay_n"), bumps = bumps})
+	for k in ["concrete"]:
 		var m := StandardMaterial3D.new(); m.albedo_texture = _picture("w_concrete" if k == "concrete" else k); m.normal_enabled = false; m.vertex_color_use_as_albedo = true; m.roughness = 0.9; m.metallic_specular = 0.2; _keep(k, m)
-	_plain("rail", Color(0.42, 0.42, 0.41), 0.25, 0.7); _shader_mat("paint", "paint", {}); _shader_mat("pool", "pool", {}); _shader_mat("low_pool", "pool", {always = true}); _plain("steel", Color(0.72, 0.77, 0.79), 0.6)
+	_plain("gutter", Color(0.035, 0.033, 0.032), 0.4)
+	var iron := StandardMaterial3D.new(); iron.albedo_texture = _picture("cover"); iron.normal_enabled = true; iron.normal_texture = _picture("cover_n"); iron.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; iron.metallic = 0.5; iron.roughness = 0.42; _keep("cover", iron)
+	_plain("rail", Color(0.42, 0.42, 0.41), 0.25, 0.7); _shader_mat("paint", "paint", {bumps = bumps}); _shader_mat("pool", "pool", {}); _shader_mat("low_pool", "pool", {always = true}); _plain("steel", Color(0.72, 0.77, 0.79), 0.6)
 	var g := StandardMaterial3D.new(); g.albedo_color = Color(1, 0.86, 0.55); g.emission_enabled = true; g.emission = Color(1, 0.75, 0.38); g.emission_energy_multiplier = 0.75; _keep("glow", g)
 	var kit := StandardMaterial3D.new(); kit.albedo_color = Color(0.1, 0.1, 0.1); kit.emission_enabled = true; kit.emission_texture = _picture("kapsalon"); kit.emission = Color.BLACK; kit.emission_operator = BaseMaterial3D.EMISSION_OP_ADD; kit.emission_energy_multiplier = 0.95; _keep("kitchen", kit)
 	for k in NEON: _shader_mat("neon_" + k, "neon", {color = NEON[k]})
 	_shader_mat("neon_shop", "neon", {color = Color(1.0, 0.5, 0.12), strength = 0.4})
 	_shader_mat("car", "car", {paints = PackedColorArray(PAINTS)})
+	_shader_mat("car_shade", "shade", {square = 0.45, strength = 0.8}); _shader_mat("shade", "shade", {strength = 0.6})
 
 # ------------------------------------------------------------------ helpers
 func _chunk(x: float, z: float) -> Vector2i: return Vector2i(floori(x / data.chunk), floori(z / data.chunk))
@@ -144,8 +150,11 @@ func _streets_and_houses() -> void:
 				var a := v[idx[i]]; var b := v[idx[i + 1]]; var d := v[idx[i + 2]]
 				if kind == "wall" and minf(a.y, minf(b.y, d.y)) > 3.0: continue
 				if kind == "wall" and maxf(a.y, maxf(b.y, d.y)) > 5.0:
-					for e in [[a, b], [b, d], [d, a]]:
-						if e[0].y < 0.3 and e[1].y < 0.3 and e[0].distance_to(e[1]) > 5.0: bottoms.append([e[0] + o, e[1] + o, n[idx[i]]])
+					for e in [[a, b, 0, 1], [b, d, 1, 2], [d, a, 2, 0]]:
+						if e[0].y < 0.3 and e[1].y < 0.3 and e[0].distance_to(e[1]) > 5.0:
+							var top := maxf(a.y, maxf(b.y, d.y)); var one: int = idx[i + e[2]]; var two: int = idx[i + e[3]]
+							# Also: which window it starts and ends with, colour, height, and how high one floor is.
+							bottoms.append([e[0] + o, e[1] + o, n[idx[i]], uv[one].x, uv[two].x, c[one], top, top / maxf(maxf(uv[idx[i]].y, uv[idx[i + 1]].y), uv[idx[i + 2]].y)])
 				s.append(a + o); s.append(b + o); s.append(d + o)
 			_hit(o, s)
 
@@ -248,24 +257,25 @@ func _sides(p: PackedVector2Array, top: float, low: float, _k: Vector2i, mat: St
 
 # ------------------------------------------------------------------ trees, lamps, cars, bikes, ships
 func _scatter(n: String, mesh: Mesh, mat: Material, list: Array, place: Callable, tint: Callable, hide: float, shadow := true) -> void:
-	var by := {}
+	# Hiding is measured from the middle of a group. So small things, which hide early, go in small groups.
+	var small := hide > 0.0 and hide < 200.0; var size: float = data.chunk / 2.0 if small else data.chunk; var by := {}
 	for q in list:
-		var t: Transform3D = place.call(q); var k := _chunk(t.origin.x, t.origin.z)
-		if not by.has(k): by[k] = []
-		by[k].append([t, q])
+		var t: Transform3D = place.call(q); var k := Vector2i(floori(t.origin.x / size), floori(t.origin.z / size))
+		by.get_or_add(k, []).append([t, q])
 	for k in by:
+		var middle := Vector3((k.x + 0.5) * size, 0, (k.y + 0.5) * size); var big := _chunk(middle.x, middle.z)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = mesh; mm.instance_count = by[k].size()
-		for i in by[k].size(): var t: Transform3D = by[k][i][0]; t.origin -= _centre(k); mm.set_instance_transform(i, t); mm.set_instance_color(i, tint.call(by[k][i][1]))
-		var i := MultiMeshInstance3D.new(); i.name = n; i.multimesh = mm; i.material_override = mat; i.visibility_range_end = hide
+		for i in by[k].size(): var t: Transform3D = by[k][i][0]; t.origin -= middle; mm.set_instance_transform(i, t); mm.set_instance_color(i, tint.call(by[k][i][1]))
+		var i := MultiMeshInstance3D.new(); i.name = n; i.multimesh = mm; i.material_override = mat; i.visibility_range_end = hide + (25.0 if small else 0.0); i.position = middle - _centre(big)
 		if not shadow: i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_chunk_node(k).add_child(i, true)
+		_chunk_node(big).add_child(i, true)
 func _things() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
 	for q in data.shops: # No tree in front of our own shops.
 		data.trees = data.trees.filter(func(t) -> bool: var d := Vector2(t[0] - q.x, t[1] - q.z); var out := d.dot(Vector2(q.nx, q.nz)); return out < -1.0 or out > 12.0 or absf(d.dot(Vector2(q.nz, -q.nx))) > 6.5)
 	_more_lamps(); Squares.new().build(self) # First, because it also adds trees, lamps, bikes and walks.
 	# Trees: a trunk, and pictures of leaves standing through each other.
-	var s := Shape.new(); s.tube(Vector3(0, -0.1, 0), Vector3(0, 3.4, 0), 0.17, Color(0.24, 0.2, 0.17), 7, 0.1); s.tube(Vector3(0, 2.7, 0), Vector3(0.9, 4.4, 0.3), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04); s.tube(Vector3(0, 2.9, 0), Vector3(-0.7, 4.6, -0.5), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04)
+	var s := Shape.new(); s.tube(Vector3(0, -0.1, 0), Vector3(0, 0.4, 0), 0.27, Color(0.24, 0.2, 0.17), 10, 0.165); s.tube(Vector3(0, 0.38, 0), Vector3(0, 3.4, 0), 0.167, Color(0.24, 0.2, 0.17), 10, 0.1); s.tube(Vector3(0, 2.7, 0), Vector3(0.9, 4.4, 0.3), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04); s.tube(Vector3(0, 2.9, 0), Vector3(-0.7, 4.6, -0.5), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04)
 	var trunk := s.done(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 16: # Tufts around the middle, each turned another way.
 		var an := i * 2.4; var y := 1.0 - 2.0 * (i + 0.5) / 16.0; var out := Vector3(cos(an) * sqrt(1 - y * y), y * 0.85, sin(an) * sqrt(1 - y * y)); var mid := Vector3(0, 5.1, 0) + out * 1.15
@@ -274,11 +284,11 @@ func _things() -> void:
 			var p: Vector3 = mid + bs * Vector3(c[0] * h, c[1] * h, 0); st.set_uv(Vector2(c[0] + 1, 1 - c[1]) / 2); st.set_normal((p - Vector3(0, 4.6, 0)).normalized()); st.set_color(Color.WHITE); st.add_vertex(p)
 	var crown := st.commit()
 	var tp := func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], 0, q[1]))
-	_scatter("Trunks", trunk, mats.paint, data.trees, tp, func(_q) -> Color: return Color.WHITE, 220.0)
+	_scatter("Trunks", trunk, mats.bark, data.trees, tp, func(_q) -> Color: return Color.WHITE, 220.0)
 	_scatter("Leaves", crown, mats.leaves, data.trees, tp, func(q) -> Color: var f := fposmod(q[0] * 7.3 + q[1] * 3.1, 1.0); return Color(0.85 + f * 0.4, 0.85 + f * 0.15, 0.8), 520.0)
 	for q in data.trees: _hit_box(Transform3D(Basis.IDENTITY, Vector3(q[0], 1, q[1])), Vector3(0.24, 2, 0.24))
 	# Street lamps.
-	s = Shape.new(); var g := Color(0.27, 0.3, 0.29); s.tube(Vector3.ZERO, Vector3(0, 5.2, 0), 0.07, g, 6, 0.045); s.tube(Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.1, g, 6); s.tube(Vector3(0, 5.15, 0), Vector3(0, 5.35, 1.0), 0.035, g); s.box(Vector3(0, 5.33, 1.2), Vector3(0.26, 0.09, 0.66), g, 0.7); s.box(Vector3(0, 5.27, 1.2), Vector3(0.2, 0.03, 0.56), Color(1.0, 0.78, 0.5, 0.5))
+	s = Shape.new(); var g := Color(0.27, 0.3, 0.29); s.tube(Vector3.ZERO, Vector3(0, 5.2, 0), 0.07, g, 6, 0.045); s.tube(Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.1, g, 8, 0.085); s.tube(Vector3(0, 0, 0), Vector3(0, 0.05, 0), 0.17, g, 8, 0.15); s.box(Vector3(0, 0.62, 0.075), Vector3(0.09, 0.26, 0.04), Color(0.2, 0.22, 0.21)); s.tube(Vector3(0, 5.15, 0), Vector3(0, 5.35, 1.0), 0.035, g); s.box(Vector3(0, 5.33, 1.2), Vector3(0.26, 0.09, 0.66), g, 0.7); s.box(Vector3(0, 5.27, 1.2), Vector3(0.2, 0.03, 0.56), Color(1.0, 0.78, 0.5, 0.5))
 	_scatter("Lamps", s.done(), mats.paint, data.lamps, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1], q[2])), func(_q) -> Color: return Color.WHITE, 260.0)
 	var disc := PlaneMesh.new(); disc.size = Vector2(13, 13)
 	_scatter("LampPools", disc, mats.pool, data.lamps, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1] + 0.06, q[2]) + Basis(Vector3.UP, q[3]) * Vector3(0, 0, 1.2)), func(_q) -> Color: return Color.WHITE, 250.0, false)
@@ -286,8 +296,14 @@ func _things() -> void:
 	for q in data.lamps: _hit_box(Transform3D(Basis.IDENTITY, Vector3(q[0], q[1] + 1, q[2])), Vector3(0.14, 2, 0.14))
 	_furniture()
 	# Parked cars.
-	var w := Color(1, 1, 1); var cars := [_car(0), _car(1)]
-	for kind in 2: _scatter("Cars", cars[kind], mats.car, data.cars.filter(func(q) -> bool: return posmod(int(q[0] * 3.7 + q[1]), 2) == kind), func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.02, q[1])), func(q) -> Color: return Color(1, 1, 1, (q[3] + 1) / 16.0), 240.0)
+	var lid := PlaneMesh.new(); lid.size = Vector2.ONE * 0.66; var covers := []
+	for q in data.spots: # Manhole covers, a bit aside from the middle of the road.
+		var at := Vector2(q[0], q[2]) + Vector2(cos(q[3]), -sin(q[3])) * (0.7 if int(q[0]) % 2 else -0.7)
+		if q[1] < 0.1 and _surface_at(at) in [2, 6] and _is_clear(at, {rail = 1.6}) and covers.all(func(c) -> bool: return c.distance_to(at) > 34.0): covers.append(at)
+	_scatter("Covers", lid, mats.cover, covers, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q.x), Vector3(q.x, 0.037, q.y)), func(_q) -> Color: return Color.WHITE, 45.0, false); print("covers ", covers.size())
+	var w := Color(1, 1, 1); var flat := PlaneMesh.new(); flat.size = Vector2(2.7, 5.2); var under := func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.045, q[1]))
+	_scatter("CarShade", flat, mats.car_shade, data.cars, under, func(_q) -> Color: return Color.WHITE, 110.0, false)
+	for kind in 3: _scatter("Cars", Car.build(kind), mats.car, data.cars.filter(func(q) -> bool: return [0, 1, 0, 1, 0, 2, 1, 0][posmod(int(q[0] * 3.7 + q[1]), 8)] == kind), func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.02, q[1])), func(q) -> Color: return Color(1, 1, 1, (q[3] + 1) / 16.0), 240.0)
 	for q in data.cars: _hit_box(Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.7, q[1])), Vector3(1.7, 1.4, 4.2))
 	# Parked bikes.
 	s = Shape.new(); var k := Color(0.09, 0.09, 0.09)
@@ -348,7 +364,41 @@ func _furniture() -> void:
 		lists[kind].append([at, turn]); 
 		for x in ([-1.4, 0.0, 1.4] if kind == 3 else [0.0]): _hit_box(Transform3D(turn, at + turn.x * x + Vector3.UP * 0.45), sizes[kind])
 	for i in 4: _scatter(["Benches", "Bins", "Flowers", "Bollards"][i], shapes[i].done(), mats.paint, lists[i], func(q) -> Transform3D: return Transform3D(q[1], q[0]), func(_q) -> Color: return Color.WHITE, 90.0, false)
+	Details.new().build(self)
 	print("furniture ", lists.map(func(l) -> int: return l.size()))
+## Awnings above some of the shops, and rain pipes at the corners of houses.
+func _on_the_walls() -> void:
+	var dice := func(x: float, y: float) -> float: return fposmod(sin(x * 127.1 + y * 311.7) * 43758.5, 1.0)
+	var walked := {}
+	for w in data.sidewalks:
+		for i in range(0, w.size() - 3, 2):
+			var a := Vector2(w[i], w[i + 1]); var b := Vector2(w[i + 2], w[i + 3]); var steps := ceili(a.distance_to(b) / 2.0) + 1
+			for j in steps:
+				for off in [Vector2.ZERO, Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2), Vector2(-2, -2)]: walked[Vector2i(((a.lerp(b, float(j) / steps) + off) / 5.0).floor())] = true
+	var awnings := []; var pipes := []; var cloth := [Color(0.42, 0.1, 0.09), Color(0.1, 0.22, 0.17), Color(0.62, 0.55, 0.42), Color(0.12, 0.16, 0.26), Color(0.55, 0.3, 0.1), Color(0.2, 0.2, 0.21)]
+	for b in bottoms:
+		var out: Vector3 = b[2]; out.y = 0; out = out.normalized(); var turn := Basis(Vector3.UP.cross(out), Vector3.UP, out); var c: Color = b[5]; var long: float = b[0].distance_to(b[1])
+		var brick: bool = roundi(c.a * 255.0) / 3 % 8 in [0, 1, 2, 5]
+		if brick and b[6] < 24.0: pipes.append([b[0].lerp(b[1], 0.22 / long) + out * 0.08, turn, b[6]])
+		# The same sum as in wall.gdshader: is there a row of shops at the bottom of this wall?
+		c = Color(int(c.r * 255.0) / 255.0, int(c.g * 255.0) / 255.0, int(c.b * 255.0) / 255.0, c.a) # The graphics card keeps colours in 256 steps.
+		var house := fposmod(sin(Vector3(c.r, c.g, c.b).dot(Vector3(12.9, 78.2, 37.7))) * 4375.5, 1.0)
+		var mid: Vector3 = b[0].lerp(b[1], 0.5) + out * 2.5
+		if roundi(c.a * 255.0) % 3 != 0 or house > 0.42 or not walked.has(Vector2i(floori(mid.x / 5.0), floori(mid.z / 5.0))): continue
+		var from: float = minf(b[3], b[4]); var to: float = maxf(b[3], b[4]); var wide := long / (to - from)
+		for number in range(ceili(from), floori(to)):
+			var at: Vector3 = b[0].lerp(b[1], (number + 0.5 - b[3]) / (b[4] - b[3])); at.y = 0
+			if dice.call(number, house) > 0.4 or b[7] < 2.5 or data.shops.any(func(q) -> bool: return Vector2(q.x - at.x, q.z - at.z).length() < 8.0): continue
+			awnings.append([at + Vector3.UP * b[7] * 0.805, turn, wide * 0.93, cloth[int(dice.call(house * 9.0, number * 3.0) * 5.99)]])
+	var s := Shape.new(); var canvas := Color(1, 1, 1, 0.8); var dark := Color(0.55, 0.55, 0.55, 0.8)
+	for i in 10: # One metre wide, in stripes. Drawn from above and from below.
+		var x := i / 10.0 - 0.5; var col := canvas if i % 2 else dark; var p := [Vector3(x, 0, 0.02), Vector3(x + 0.1, 0, 0.02), Vector3(x + 0.1, -0.26, 1.05), Vector3(x, -0.26, 1.05), Vector3(x, -0.42, 1.06), Vector3(x + 0.1, -0.42, 1.06)]
+		s.quad(p[0], p[1], p[2], p[3], col); s.quad(p[3], p[2], p[1], p[0], col); s.quad(p[3], p[2], p[5], p[4], col); s.quad(p[4], p[5], p[2], p[3], col)
+	for x in [-0.5, 0.5]: s.tube(Vector3(x, -0.4, 0.02), Vector3(x, -0.27, 1.04), 0.008, Color(0.3, 0.3, 0.3), 4)
+	_scatter("Awnings", s.done(), mats.paint, awnings, func(q) -> Transform3D: return Transform3D(q[1] * Basis.from_scale(Vector3(q[2], 1, 1)), q[0]), func(q) -> Color: return q[3], 140.0)
+	s = Shape.new(); s.tube(Vector3.ZERO, Vector3.UP, 0.045, Color(0.3, 0.31, 0.31), 6)
+	_scatter("RainPipes", s.done(), mats.paint, pipes, func(q) -> Transform3D: return Transform3D(q[1] * Basis.from_scale(Vector3(1, q[2] - 0.1, 1)), q[0]), func(_q) -> Color: return Color.WHITE, 110.0, false)
+	print("awnings ", awnings.size(), ", rain pipes ", pipes.size())
 ## Nothing stands on a road, in a car, in a wall or in front of our shops.
 func _is_free(at: Vector2) -> bool:
 	for x in [-1.5, 0.0, 1.5]:
@@ -426,58 +476,6 @@ func _more_lamps() -> void:
 		for r in e.rails:
 			var p := Vector2(r[0], r[2]); var in_way := along.orthogonal(); in_way *= signf(in_way.dot(middle - p)); p += in_way * 0.35; put.call(p.x, r[1], p.y, atan2(in_way.x, in_way.y), 30.0)
 	print("lamps ", data.lamps.size())
-## One side of a car. The other side is the same, mirrored.
-func _half(rows: Array, side: float) -> Array:
-	var all := []
-	for r in rows:
-		var h := []
-		for p: Vector3 in r: h.append(Vector3(p.x * side, p.y, p.z))
-		if side > 0.0: h.reverse()
-		all.append(h)
-	return all
-## A car as a row of slices from nose to tail, each slice a rounded box. kind: 0 hatchback, 1 estate.
-func _car(kind: int) -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var w := Color(1, 1, 1); var glass := Color(0.02, 0.025, 0.03); var dark := Color(0.035, 0.035, 0.04)
-	var grid := func(rows: Array, color: Callable) -> void:
-		for i in rows.size() - 1:
-			for j in rows[i].size() - 1:
-				for q in [[i, j], [i + 1, j], [i, j + 1], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
-					st.set_smooth_group(0); st.set_color(color.call(i, j)); st.add_vertex(rows[q[0]][q[1]])
-	# Body: z along the car, how wide, height of bonnet or belt line, height of the bottom.
-	var body := [[-2.1, 0.0, 0.43, 0.43], [-2.1, 0.62, 0.5, 0.36], [-2.08, 0.72, 0.6, 0.27], [-1.98, 0.81, 0.68, 0.22], [-1.75, 0.86, 0.76, 0.2], [-1.3, 0.885, 0.84, 0.19], [-0.95, 0.89, 0.9, 0.19], [0.0, 0.9, 0.93, 0.19], [1.0, 0.895, 0.95, 0.19], [1.5, 0.88, 0.96, 0.2], [1.85, 0.85, 0.95, 0.24], [2.02, 0.8, 0.9, 0.3], [2.07, 0.7, 0.8, 0.4], [2.07, 0.0, 0.6, 0.6]]
-	var rows := []
-	for b in body:
-		var r := []
-		for p in [[0.0, 1.0], [0.55, 1.0], [0.84, 0.97], [0.95, 0.86], [1.0, 0.6], [0.99, 0.3], [0.94, 0.1], [0.8, 0.0], [0.0, 0.0]]: r.append(Vector3(b[1] * p[0], lerpf(b[3], b[2], p[1]), b[0]))
-		rows.append(r)
-	for side in [1.0, -1.0]:
-		var half := _half(rows, side)
-		grid.call(half, func(_i: int, j: int) -> Color: return dark if (j if side < 0.0 else 7 - j) >= 6 else w)
-	# Glass house and roof.
-	var tail := 1.95 if kind == 1 else 1.72; var top := [[-0.98, 0.76, 0.9], [-0.62, 0.72, 1.14], [-0.25, 0.67, 1.36], [0.1, 0.65, 1.425], [0.7, 0.65, 1.435], [1.2, 0.64, 1.41], [tail - 0.42, 0.62, 1.35], [tail - 0.12, 0.66, 1.12], [tail, 0.72, 0.94]]
-	rows = []
-	for b in top:
-		var r := []
-		for p in [[0.0, 1.0], [0.8, 0.995], [0.95, 0.955], [1.0, 0.89]]: r.append(Vector3(b[1] * p[0], 0.9 + (b[2] - 0.9) * p[1], b[0]))
-		r.append(Vector3(lerpf(b[1], 0.82, 0.7), 0.9, b[0])); rows.append(r)
-	for side in [1.0, -1.0]:
-		var half := _half(rows, side)
-		grid.call(half, func(i: int, j: int) -> Color:
-			var k: int = j if side < 0.0 else 3 - j
-			if k == 3: return glass if i > 0 and i < 7 else w
-			if k == 2 and i > 0 and i < 7: return w
-			return glass if (i < 2 or i > 5) and k < 2 else w)
-	st.generate_normals(); var m := st.commit(); var s := Shape.new()
-	for x: float in [-1.0, 1.0]:
-		for z in [-1.32, 1.3]:
-			s.tube(Vector3(x * 0.67, 0.34, z), Vector3(x * 0.898, 0.34, z), 0.375, Color(0.01, 0.01, 0.01), 30); s.tube(Vector3(x * 0.66, 0.31, z), Vector3(x * 0.903, 0.31, z), 0.315, Color(0.045, 0.045, 0.05), 30); s.tube(Vector3(x * 0.85, 0.31, z), Vector3(x * 0.908, 0.31, z), 0.205, Color(0.4, 0.41, 0.43), 20)
-			for i in 5: var an := TAU * i / 5.0; s.tube(Vector3(x * 0.9, 0.31, z), Vector3(x * 0.9, 0.31 + cos(an) * 0.19, z + sin(an) * 0.19), 0.016, Color(0.16, 0.16, 0.17), 3)
-		s.box(Vector3(x * 0.53, 0.535, -2.055), Vector3(0.28, 0.085, 0.1), Color(0.75, 0.78, 0.78), 0.95); s.box(Vector3(x * 0.55, 0.7, 2.035), Vector3(0.22, 0.13, 0.09), Color(0.5, 0.03, 0.03), 0.95)
-		s.box(Vector3(x * 0.98, 0.98, -0.66), Vector3(0.18, 0.12, 0.09), w, 0.8); s.box(Vector3(x * 0.885, 0.79, 0.18), Vector3(0.03, 0.025, 0.16), dark)
-		s.box(Vector3(x * 0.79, 1.12, 0.33), Vector3(0.05, 0.44, 0.06), dark, 0.7)
-	s.box(Vector3(0, 0.44, -2.1), Vector3(1.0, 0.16, 0.06), dark); s.box(Vector3(0, 0.47, -2.14), Vector3(0.52, 0.11, 0.02), Color(0.95, 0.72, 0.1)); s.box(Vector3(0, 0.6, 2.08), Vector3(0.52, 0.11, 0.02), Color(0.95, 0.72, 0.1))
-	var both := SurfaceTool.new(); both.append_from(m, 0, Transform3D.IDENTITY); both.append_from(s.done(), 0, Transform3D.IDENTITY); return both.commit()
-
 # ------------------------------------------------------------------ landmarks
 func _landmarks() -> void:
 	var root := Node3D.new(); root.name = "Landmarks"; city.add_child(root)

@@ -109,7 +109,7 @@ void fragment() {
 	lamp = shop ? mix(lamp, vec3(1.0, 0.88, 0.7), 0.75) : lamp;
 	vec3 view = normalize(VERTEX);
 	vec3 inside = vec3(0.42, 0.38, 0.32);
-	if (glass > 0.01 && home > 0.5 && length(VERTEX) < 70.0) { // Too far away to look inside.
+	if (glass > 0.01 && length(VERTEX) < mix(35.0, 70.0, home)) { // Too far away to look inside.
 		inside = room(UV, vec3(dot(view, side), dot(view, up), max(-dot(view, NORMAL), 0.05)), window);
 	}
 	float curtain = smoothstep(0.1, 0.2, dot(seen.rgb, vec3(0.33))) * (street && street_row > 2.5 ? 0.0 : 1.0);
@@ -122,9 +122,13 @@ void fragment() {
 		vec3 neon = hue < 0.3 ? vec3(1.0, 0.12, 0.38) : hue < 0.55 ? vec3(0.08, 0.7, 0.95) : hue < 0.8 ? vec3(1.0, 0.45, 0.1) : vec3(0.5, 0.2, 1.0);
 		light = neon * smoothstep(0.4, 0.6, seen.r) * mix(0.8, 3.2, night) + neon * 0.05 * night;
 	}
+	if (home < 0.5) color = mix(color, inside * 0.22, glass * (1.0 - curtain) * smoothstep(35.0, 25.0, length(VERTEX))); // Nobody home: a dark room.
+	// The foot of the wall: a strip of dark, damp stone.
+	float foot = smoothstep(0.34, 0.31, height) * bare;
+	color = mix(color, vec3(0.055, 0.053, 0.052) * mix(0.7, 1.3, age), foot);
 	ALBEDO = color * mix(1.0, 0.62, wetness * (1.0 - glass)) * mix(1.0, 0.35, glass * home);
 	EMISSION = light;
-	ROUGHNESS = mix(mix(0.92, 0.55, wetness), 0.08, glass);
+	ROUGHNESS = mix(mix(mix(0.5, 0.92, bare), mix(0.3, 0.6, bare), wetness * (1.0 - 0.4 * foot)), 0.08, glass);
 	METALLIC = glass * 0.25;
 	SPECULAR = mix(0.35, 0.7, glass);
 }

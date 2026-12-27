@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 // Tufts of leaves. The low sun shines through them.
 global uniform float rain;
+global uniform float wetness;
 uniform sampler2D picture : source_color, filter_linear_mipmap;
 
 void vertex() {
@@ -16,6 +17,6 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.4));
 	BACKLIGHT = c.rgb * COLOR.rgb * 0.7;
-	ROUGHNESS = 0.75;
-	SPECULAR = 0.2;
+	ROUGHNESS = mix(0.75, 0.42, wetness); // Rain makes leaves shine.
+	SPECULAR = 0.35;
 }

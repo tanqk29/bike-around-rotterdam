@@ -96,8 +96,8 @@ func torso(at: Transform3D, outfit := Outfit.JACKET, woman := false, extras := {
 	var hips := 0.168 if woman else 0.16
 	var fat := 0.022 if outfit == Outfit.PUFFER else (0.008 if outfit == Outfit.HOODIE else 0.0)
 	var body := [[-0.29, hips + fat, 0.115 + fat, 0.0], [-0.2, hips + 0.004 + fat, 0.12 + fat, 0.004], [-0.12, (hips + waist) / 2.0 + fat, 0.112 + fat, 0.0],
-			[-0.03, waist + fat, 0.103 + fat, -0.002], [0.05, (waist + chest) / 2.0 + fat, 0.112 + fat, -0.004], [0.12, chest + 0.004 + fat, (0.128 if woman else 0.12) + fat, -0.006], [0.155, chest + fat, 0.11 + fat, 0.0],
-			[0.185, chest - 0.02 + fat, 0.094 + fat, 0.004], [0.217, 0.118 + fat * 0.6, 0.076, 0.006], [0.238, 0.1, 0.068, 0.005], [0.258, 0.072, 0.066, 0.002], [0.27, 0.066, 0.064, 0.0], [0.271, 0.0, 0.0, 0.0]]
+			[-0.03, waist + fat, 0.103 + fat, -0.002], [0.05, (waist + chest) / 2.0 + fat, 0.112 + fat, -0.004], [0.12, chest + 0.004 + fat, (0.128 if woman else 0.12) + fat, -0.006], [0.155, chest + 0.004 + fat, 0.11 + fat, 0.0],
+			[0.185, chest - 0.008 + fat, 0.096 + fat, 0.004], [0.217, 0.132 + fat * 0.6, 0.08, 0.006], [0.238, 0.1, 0.068, 0.005], [0.258, 0.072, 0.066, 0.002], [0.27, 0.066, 0.064, 0.0], [0.271, 0.0, 0.0, 0.0]]
 	if outfit == Outfit.PUFFER: # Rows of soft cushions.
 		var bumps := []
 		for i in 17:
@@ -110,7 +110,7 @@ func torso(at: Transform3D, outfit := Outfit.JACKET, woman := false, extras := {
 			bumps.append([y, lerpf(body[k - 1][1], body[k][1], t) + puff, lerpf(body[k - 1][2], body[k][2], t) + puff, 0.0])
 		body = bumps + body.slice(8)
 	if outfit == Outfit.LONG_COAT:
-		body = [[-0.68, 0.21, 0.205, 0.0], [-0.5, 0.192, 0.168, 0.0]] + body
+		body = [[-0.68, 0.215, 0.23, 0.0], [-0.5, 0.198, 0.196, 0.0], [-0.36, 0.186, 0.162, 0.0]] + body
 	body = [[body[0][0], 0.0, 0.0, 0.0]] + body
 	var back := 0.0
 	if extras.get("no_neck", false): # Your own body: the chest leans back, out of your view.
@@ -121,7 +121,7 @@ func torso(at: Transform3D, outfit := Outfit.JACKET, woman := false, extras := {
 	stack(body, JACKET, at, 0, 16, Rect2(), 0.86)
 	for side: float in [-1.0, 1.0]: # Shoulders that slope from the collar into the sleeves.
 		var from := Vector3(side * 0.03, 0.222, 0.004 + back)
-		var to := Vector3(side * (0.158 if woman else 0.174), 0.15, 0.0)
+		var to := Vector3(side * (0.162 if woman else 0.182), 0.166, 0.0)
 		var along := Basis(Quaternion(Vector3.UP, from.direction_to(to)))
 		var far := from.distance_to(to)
 		var bulk := 1.0 + fat * 8.0
@@ -135,7 +135,7 @@ func torso(at: Transform3D, outfit := Outfit.JACKET, woman := false, extras := {
 	if outfit == Outfit.HOODIE:
 		stack([[0.18, 0.0, 0.0, 0.1], [0.19, 0.08, 0.035, 0.095], [0.225, 0.105, 0.055, 0.085], [0.265, 0.1, 0.06, 0.07], [0.285, 0.07, 0.03, 0.06]], JACKET, at, 0, 12)
 	if outfit == Outfit.SKIRT:
-		stack([[-0.72, 0.0, 0.0, 0.0], [-0.72, 0.225, 0.19, 0.0], [-0.5, 0.2, 0.165, 0.0], [-0.32, 0.178, 0.134, 0.0], [-0.2, 0.15, 0.11, 0.0]], ACCENT, at, 0, 16)
+		stack([[-0.72, 0.0, 0.0, 0.0], [-0.72, 0.23, 0.22, 0.0], [-0.5, 0.206, 0.19, 0.0], [-0.32, 0.182, 0.15, 0.0], [-0.2, 0.15, 0.11, 0.0]], ACCENT, at, 0, 16)
 	if extras.get("scarf", false):
 		stack([[0.225, 0.075, 0.075, -0.004], [0.24, 0.1, 0.1, -0.008], [0.275, 0.098, 0.1, -0.006], [0.305, 0.083, 0.086, -0.002], [0.315, 0.06, 0.06, 0.0]], ACCENT, at, 0, 14)
 		stack([[-0.06, 0.0, 0.0, 0.0], [-0.06, 0.038, 0.012, 0.0], [0.25, 0.034, 0.02, 0.012]], ACCENT, at * Transform3D(Basis(Vector3.BACK, 0.06), Vector3(0.05, 0, -0.128 - fat)), 0, 8)
@@ -332,7 +332,7 @@ func upper_arm(at: Transform3D, limb := 0, outfit := Outfit.JACKET) -> void:
 ## side: -1 for the left arm, 1 for the right one.
 func forearm(at: Transform3D, limb := 0, with_hand := true, outfit := Outfit.JACKET, side := 1.0) -> void:
 	var fat := 1.18 if outfit == Outfit.PUFFER else 1.0
-	stack([[-0.18, 0.0, 0.0, 0.0], [-0.17, 0.034 * fat, 0.036 * fat, 0.0], [-0.14, 0.0425 * fat, 0.0445 * fat, 0.0], [-0.06, 0.042 * fat, 0.044 * fat, 0.0], [0.08, 0.035 * fat, 0.036 * fat, 0.0], [0.115, 0.034 * fat, 0.036 * fat, 0.0], [0.122, 0.036, 0.037, 0.0], [0.122, 0.0, 0.0, 0.0]], JACKET, at, limb, 12, SLEEVE)
+	stack([[-0.18, 0.0, 0.0, 0.0], [-0.17, 0.034 * fat, 0.036 * fat, 0.0], [-0.14, 0.0425 * fat, 0.0445 * fat, 0.0], [-0.06, 0.042 * fat, 0.044 * fat, 0.0], [0.08, 0.036 * fat, 0.037 * fat, 0.0], [0.09, 0.034, 0.0355, 0.0], [0.094, 0.0385, 0.04, 0.0], [0.119, 0.037, 0.0385, 0.0], [0.123, 0.034, 0.035, 0.0], [0.123, 0.0, 0.0, 0.0]], JACKET, at, limb, 12, SLEEVE)
 	if with_hand and _simple:
 		stack([[0.1, 0.02, 0.026, 0.0], [0.165, 0.018, 0.04, 0.0], [0.25, 0.014, 0.03, 0.0], [0.265, 0.0, 0.0, 0.0]], SKIN, at, limb)
 	elif with_hand: # Palm, four fingers and a thumb, a little curled.
@@ -362,19 +362,20 @@ func shoe(at: Transform3D, limb := 0) -> void:
 
 ## A gloved hand closed around a bar that runs along X. "side" is -1 for left.
 func fist(side: float) -> void:
-	for finger in 4:
-		var x := side * (0.03 - finger * 0.021)
-		var before := Vector3(x, 0.016, 0.034)
-		for bend: float in [0.0, 1.0, 2.0, 3.0]: # Each finger is three short pieces.
-			var turn := 1.1 + bend * 1.25
-			var next := Vector3(x, sin(turn) * 0.027, -cos(turn - 1.57) * 0.027)
-			if bend > 0.0:
-				_piece(before, next, 0.0105)
-			before = next
-		_piece(Vector3(x, 0.014, 0.05), Vector3(x, 0.028, 0.004), 0.0125)
-	_piece(Vector3(side * 0.012, 0.012, 0.085), Vector3(side * 0.0, 0.022, 0.03), 0.034, 0.5)
-	_piece(Vector3(-side * 0.03, 0.004, 0.066), Vector3(-side * 0.05, -0.014, 0.004), 0.0125)
-	_piece(Vector3(-side * 0.05, -0.014, 0.006), Vector3(-side * 0.036, -0.026, -0.022), 0.0115)
+	for finger in 4: # From the knuckle over the bar, and curled underneath it.
+		var x := side * (0.031 - finger * 0.0208)
+		var long: float = [0.92, 1.03, 1.0, 0.84][finger]
+		var path: Array[Vector3] = [Vector3(x, 0.029, 0.048), Vector3(x, 0.036, 0.006 / long), Vector3(x, 0.012, -0.031 * long), Vector3(x, -0.022, -0.024), Vector3(x, -0.03, 0.004)]
+		for i in 4:
+			_piece(path[i], path[i + 1], [0.0118, 0.0112, 0.0106, 0.01][i], 1.0, SHOES, Transform3D.IDENTITY, 10)
+		_piece(path[0] + Vector3(0, 0.003, 0.006), path[0] + Vector3(0, 0.004, -0.004), 0.0128, 0.8, SHOES, Transform3D.IDENTITY, 10) # Knuckle.
+	# The back of the hand, from the wrist to the knuckles. The slices run along Z.
+	var lying := Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0, 0.012, 0.115))
+	stack([[-0.012, 0.0, 0.0, 0.0], [-0.01, 0.029, 0.024, 0.0], [0.012, 0.03, 0.022, 0.0], [0.03, 0.037, 0.021, 0.003], [0.052, 0.042, 0.019, 0.007], [0.07, 0.041, 0.015, 0.011], [0.082, 0.034, 0.008, 0.012], [0.086, 0.0, 0.0, 0.012]], SHOES, lying, 0, 18, Rect2(), 0.8)
+	stack([[-0.004, 0.0, 0.0, 0.0], [-0.003, 0.0325, 0.027, 0.0], [0.013, 0.0335, 0.0265, 0.0], [0.014, 0.0, 0.0, 0.0]], ACCENT, lying, 0, 18, Rect2(), 0.8) # Strap.
+	_piece(Vector3(-side * 0.026, 0.006, 0.075), Vector3(-side * 0.047, -0.004, 0.034), 0.0155, 1.0, SHOES, Transform3D.IDENTITY, 10) # Thumb.
+	_piece(Vector3(-side * 0.047, -0.004, 0.034), Vector3(-side * 0.047, -0.024, 0.002), 0.0125, 1.0, SHOES, Transform3D.IDENTITY, 10)
+	_piece(Vector3(-side * 0.047, -0.024, 0.002), Vector3(-side * 0.03, -0.033, -0.018), 0.0112, 1.0, SHOES, Transform3D.IDENTITY, 10)
 
 
 ## A short rounded stick between two points.
@@ -396,7 +397,7 @@ static func whole_person(look: Dictionary, simple := false) -> ArrayMesh:
 	var outfit: int = look.get("outfit", Outfit.JACKET)
 	var wide := 0.163 if woman else 0.18
 	shapes.torso(Transform3D(Basis.IDENTITY, Vector3(0, 1.18, 0)), outfit, woman, look)
-	shapes.head(Transform3D(Basis.IDENTITY, Vector3(0, 1.6, -0.022)), look.get("head", 0), woman, look)
+	shapes.head(Transform3D(Basis.IDENTITY, Vector3(0, 1.57, -0.026)), look.get("head", 0), woman, look)
 	for side: float in [-1.0, 1.0]:
 		var extra := 0 if side < 0.0 else 1
 		shapes.upper_arm(Transform3D(down * Basis(Vector3.BACK, side * 0.09), Vector3(side * wide, 1.232, 0)), 1 + extra, outfit)

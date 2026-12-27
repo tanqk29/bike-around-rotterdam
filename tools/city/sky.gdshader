@@ -17,6 +17,12 @@ void sky() {
 	float to_sun = max(dot(EYEDIR, normalize(sun_direction)), 0.0);
 	vec3 lit = cloud_color * mix(0.65, 1.25, cloud.g) + sun_glow * pow(to_sun, 4.0) * 0.35;
 	color = mix(color, lit, cloud.r * cloud_amount * smoothstep(0.02, 0.16, up));
-	color += sun_glow * (pow(to_sun, 6.0) * 0.4 + pow(to_sun, 60.0) * 0.7 + smoothstep(0.9994, 0.9997, to_sun) * 3.0);
+	// A second, thin and stretched layer of clouds, high above the first one.
+	vec2 flat_sky = EYEDIR.xz / (abs(EYEDIR.y) + 0.12);
+	float veil = textureLod(clouds, flat_sky * vec2(0.05, 0.16) + 0.3, 0.0).r;
+	color = mix(color, lit * 1.05, veil * veil * (1.0 - cloud.r) * 0.4 * cloud_amount * smoothstep(0.03, 0.3, up));
+	color += sun_glow * pow(to_sun, 6.0) * 0.4;
+	// The sun itself stays out of the mirror picture: puddles behind a house would show it too.
+	if (!AT_CUBEMAP_PASS) color += sun_glow * (pow(to_sun, 60.0) * 0.7 + smoothstep(0.9994, 0.9997, to_sun) * 3.0);
 	COLOR = color;
 }

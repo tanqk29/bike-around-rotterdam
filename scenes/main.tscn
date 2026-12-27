@@ -33,11 +33,12 @@ process_mode = 2
 [sub_resource type="Environment" id="Environment"]
 background_mode = 2
 sky = SubResource("Sky")
-ambient_light_source = 2
+ambient_light_source = 3
 ambient_light_color = Color(0.7, 0.75, 0.76, 1)
+ambient_light_sky_contribution = 0.5
 ambient_light_energy = 0.55
-tonemap_mode = 2
-tonemap_white = 1.6
+tonemap_mode = 4
+tonemap_white = 6.0
 glow_enabled = true
 glow_intensity = 0.6
 glow_bloom = 0.04
@@ -48,7 +49,7 @@ ssr_fade_in = 0.1
 ssr_fade_out = 1.5
 volumetric_fog_albedo = Color(0.8, 0.8, 0.9, 1)
 volumetric_fog_length = 70.0
-volumetric_fog_ambient_inject = 0.3
+volumetric_fog_ambient_inject = 0.12
 fog_enabled = true
 fog_light_color = Color(0.66, 0.65, 0.56, 1)
 fog_density = 0.00085
@@ -80,9 +81,12 @@ fill_to = Vector2(1, 0.5)
 [sub_resource type="StandardMaterial3D" id="RainDrop"]
 transparency = 1
 cull_mode = 2
-shading_mode = 0
+shading_mode = 2
 billboard_mode = 2
-albedo_color = Color(0.7, 0.76, 0.92, 0.2)
+specular_mode = 2
+backlight_enabled = true
+backlight = Color(0.9, 0.9, 0.9, 1)
+albedo_color = Color(0.8, 0.86, 1, 0.3)
 albedo_texture = SubResource("SoftDrop")
 distance_fade_mode = 1
 distance_fade_min_distance = 0.8
@@ -134,12 +138,21 @@ radial_segments = 6
 rings = 1
 
 [sub_resource type="StandardMaterial3D" id="ScreenBlack"]
-albedo_color = Color(0.03, 0.03, 0.03, 1)
-roughness = 0.5
+albedo_color = Color(0.012, 0.013, 0.016, 1)
+roughness = 0.14
 
 [sub_resource type="BoxMesh" id="ScreenBox"]
 material = SubResource("ScreenBlack")
 size = Vector3(0.085, 0.055, 0.014)
+
+[sub_resource type="StandardMaterial3D" id="ScreenFrame"]
+albedo_color = Color(0.11, 0.11, 0.115, 1)
+metallic = 0.4
+roughness = 0.45
+
+[sub_resource type="BoxMesh" id="ScreenFrameBox"]
+material = SubResource("ScreenFrame")
+size = Vector3(0.095, 0.065, 0.012)
 
 [node name="Main" type="Node3D"]
 script = ExtResource("main")
@@ -151,12 +164,12 @@ script = ExtResource("city")
 [node name="Buildings" parent="City" instance=ExtResource("cityscene")]
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-light_specular = 0.0
+light_specular = 0.55
 rotation_edit_mode = 0
 rotation_degrees = Vector3(-38, -125, 0)
 light_color = Color(1, 0.62, 0.34, 1)
 light_energy = 2.4
-light_angular_distance = 0.6
+light_angular_distance = 0.0
 shadow_enabled = true
 directional_shadow_mode = 1
 directional_shadow_split_1 = 0.22
@@ -210,6 +223,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -10, 0)
 pixel_size = 0.0011
 text = "0"
 font_size = 32
+offset = Vector2(0, 5)
 outline_size = 0
 modulate = Color(1, 0.76, 0.25, 1)
 
@@ -217,6 +231,19 @@ modulate = Color(1, 0.76, 0.25, 1)
 position = Vector3(0, 0, -0.009)
 cast_shadow = 0
 mesh = SubResource("ScreenBox")
+
+[node name="Frame" type="MeshInstance3D" parent="Speedometer"]
+position = Vector3(0, 0, -0.011)
+cast_shadow = 0
+mesh = SubResource("ScreenFrameBox")
+
+[node name="Unit" type="Label3D" parent="Speedometer"]
+position = Vector3(0, -0.0195, 0)
+pixel_size = 0.0004
+text = "km/h"
+font_size = 24
+outline_size = 0
+modulate = Color(1, 0.76, 0.25, 0.6)
 
 [node name="Headlight" type="SpotLight3D" parent="Speedometer"]
 transform = Transform3D(1, 0, 0, 0, 0.898794, -0.438371, 0, 0.438371, 0.898794, 0, -0.2, -0.62)
@@ -233,7 +260,7 @@ spot_angle_attenuation = 1.4
 position = Vector3(0, 0.75, 0.35)
 light_color = Color(1, 0.8, 0.58, 1)
 light_energy = 0.0
-light_specular = 0.2
+light_specular = 0.0
 omni_range = 1.5
 
 [node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("world", "sun", "headlight", "hud", "sounds")]

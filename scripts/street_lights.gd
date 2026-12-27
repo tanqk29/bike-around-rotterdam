@@ -28,7 +28,7 @@ func _ready() -> void:
 	for i in how_many:
 		var light := OmniLight3D.new()
 		light.light_energy = 0.0
-		light.light_specular = 0.0 # Otherwise every puddle shows a blinding white ball.
+		light.light_specular = 0.0 # Otherwise every puddle and window shows a blinding white ball.
 		light.light_volumetric_fog_energy = 1.5
 		add_child(light)
 		_lights.append(light)

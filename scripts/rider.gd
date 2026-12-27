@@ -100,7 +100,8 @@ func _add_gloves() -> void:
 		var glove := MeshInstance3D.new()
 		glove.mesh = shapes.finish()
 		var material: ShaderMaterial = (_parts["Torso"].get_child(0) as MeshInstance3D).material_override.duplicate()
-		material.set_shader_parameter("shoes", Color(0.36, 0.3, 0.25))
+		material.set_shader_parameter("shoes", Color(0.2, 0.165, 0.135)) # Leather gloves
+		material.set_shader_parameter("accent", Color(0.07, 0.07, 0.075)) # with a dark strap.
 		glove.material_override = material
 		add_child(glove)
 		_gloves.append(glove)

@@ -30,6 +30,7 @@ func shake(amount: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	warmth *= exp(-delta / cooling_time)
+	$Steam.emitting = warmth > 0.5
 	if _bike == null or _bike.is_crashed or not _bike.is_ridden:
 		return
 

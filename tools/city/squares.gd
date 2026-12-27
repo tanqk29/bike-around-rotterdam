@@ -287,7 +287,7 @@ func _islands() -> void:
 			_take(at, 6.0); done.append(at)
 			var u := Vector2.from_angle(rng.randf() * TAU)
 			if rng.randf() < 0.6:
-				trees.append([_place(at, u)]); b.data.trees.append([at.x, at.y, rng.randf_range(0.95, 1.2), rng.randf() * TAU]); b._hit_box(_place(at, u) * Transform3D(Basis.IDENTITY, Vector3.UP * 0.25), Vector3(1.9, 0.5, 1.9))
+				trees.append([_place(at, u)]); b.data.trees.append([at.x, at.y, rng.randf_range(0.95, 1.2), rng.randf() * TAU, "bench"]); b._hit_box(_place(at, u) * Transform3D(Basis.IDENTITY, Vector3.UP * 0.25), Vector3(1.9, 0.5, 1.9))
 			else:
 				lamps += 1; b.data.lamps.append([at.x, 0.0, at.y, atan2(u.x, u.y)])
 				for side: float in [-1.0, 1.0]: var p := at + u.orthogonal() * side * 2.2; seats.append([_place(p, u)]); b._hit_box(_place(p, u) * Transform3D(Basis.IDENTITY, Vector3.UP * 0.25), Vector3(2.0, 0.5, 0.5))

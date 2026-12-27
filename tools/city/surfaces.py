@@ -58,9 +58,9 @@ rib = (X % (N/16))/(N/16); shape = smooth(rib, .05, .16)*(1-smooth(rib, .55, .66
 rust = smooth(fractal(6), .72, .95)[..., None]; save('w_metal', (paint((120, 126, 128))*(.8+.25*f+grain(1)*.02)[..., None]*(1-rust*.6)+paint((112, 62, 34))*rust*.6), shape*.7+.15, 9)
 # ---- ground
 def tarmac(name, base, stones):
-    f = fractal(3); a = grain(1.6); b = grain(3); s = smooth(a, .3, 1.5); c = cracks(3); patch = smooth(fractal(3, 3), .60, .63)
+    f = fractal(3); a = grain(.75); b = grain(2); s = smooth(a, .5, 1.8); c = cracks(3)*.5; patch = smooth(fractal(3, 3), .60, .63)
     col = paint(base)*(.68+.3*f+.1*grain(.6))[..., None]; col = col*(1-s[..., None]*.26)+paint(stones)*(.8+.3*(R.random((N, N))[..., None]))*s[..., None]*.26
-    col *= (1-.7*c-.07*patch)[..., None]; save(name, col, .5+a*.05+b*.03+(f-.5)*.16-c*.3+patch*.03, 2.6)
+    col *= (1-.7*c-.07*patch)[..., None]; save(name, col, .5+a*.045+b*.03+(f-.5)*.2-c*.3+patch*.03, 1.5)
 tarmac('asphalt', (74, 73, 74), (132, 129, 124)); tarmac('cycle', (122, 50, 40), (162, 92, 74)); tarmac('deck', (104, 103, 101), (140, 138, 132))
 def paving(name, base, vary, joint, count, bump=5):
     w = N/count; lx, ly, ids = rows(w, w); on, r = blocks(lx, ly, w, w, ids, 3.5, 1.4, 4); f = fractal(4); g = grain(1)*.6+grain(2.4)*.4
@@ -78,10 +78,16 @@ def herringbone(name, base, vary, joint, units=24):
     save(name, col*(.66+.5*f)[..., None], on*(.58+(r[..., 3]-.5)*.22+tilt*.36)+.12+g*.03, 6)
 herringbone('clinker', (120, 86, 70), .5, (74, 66, 56)); herringbone('brick', (112, 72, 60), .42, (70, 62, 54))
 b = grain(1.3)*.5+grain(2.6)*.5; f = fractal(8); save('grass', paint((58, 72, 34))*(.55+.7*f+b*.16)[..., None]+paint((34, 22, 4))*(noise(9)*.7)[..., None], .5+b*.14+(f-.5)*.2, 6)
-s = grain(3.2); f = fractal(5); save('path', paint((128, 116, 96))*(.6+.5*f+s*.13)[..., None], .5+s*.13, 6)
+s = grain(1.3); f = fractal(5); save('path', paint((128, 116, 96))*(.6+.5*f+s*.1)[..., None], .5+s*.1+(f-.5)*.2, 2.6)
 masonry('quay', (104, 96, 88), .4, (56, 54, 48), N/4, N/8, 9, 7, .5, .6)
 f = fractal(4); s = grain(1.4); save('roof_flat', paint((96, 94, 90))*(.6+.55*f+s*.07)[..., None], .5+s*.09, 4, 512)
 ry = (Y % 64)/64; rx = np.sin(X/N*2*np.pi*20)*.5+.5; r = R.random((16, 20, 1))[(Y//64).astype(int), (X/N*20).astype(int)]; f = fractal(5)
 save('roof_tiles', paint((128, 66, 44))*(.75+.4*r)*(.65+.5*f)[..., None], np.clip(rx*.5+ry*.45, 0, 1), 6, 512)
 b = fractal(6, 5); save('bumps', np.dstack([b, b, b])*255, b*0+.5, 0, 512)
+# A manhole cover: an iron disc with a ring and a pattern of little blocks.
+far = np.hypot(X-N/2+.5, Y-N/2+.5)/(N/2); inside = 1-smooth(far, .97, .985); u, v = X/N*22, Y/N*22; odd = (np.floor(u)+np.floor(v)) % 2
+bar = np.where(odd > 0, np.abs(u % 1-.5) < .2, np.abs(v % 1-.5) < .2)*(np.where(odd > 0, np.abs(v % 1-.5), np.abs(u % 1-.5)) < .42)*(far < .74)
+iron = np.asarray(Image.fromarray((np.maximum.reduce([bar*1., (far > .8)*(far < .87)*1., (far > .915)*1.])*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)), float)/255
+f = fractal(4); rust = smooth(fractal(5), .55, .9)[..., None]; save('cover', (paint((64, 62, 60))*(1-rust*.5)+paint((92, 58, 38))*rust*.5)*(.6+.5*f+.25*iron)[..., None], iron*.7+.15+f*.05, 9, 512)
+im = Image.open(f'{OUT}/cover.png'); im.putalpha(Image.fromarray((inside*255).astype(np.uint8)).resize(im.size, Image.LANCZOS)); im.save(f'{OUT}/cover.png')
 print('surfaces done')

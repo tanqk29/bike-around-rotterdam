@@ -110,7 +110,7 @@ for w in ways.values():
     big = big_bridge(t)
     if big: p = resample(p, 8)
     roads.append(dict(p=p, w=wd, kind=kind, h=h, name=t.get('name',''), one=one, bridge=t.get('bridge')=='yes', big=big, t=t, nodes=w['nodes'], lanes=int(lanes) if (lanes or '').isdigit() else (1 if one else 2)))
-Y = dict(path=.008, kerb=.012, clinker=.018, brick=.022, asphalt=.028, cycle=.034, mark=.042, rail=.046)
+Y = dict(path=.008, kerb=.012, gutter=.015, clinker=.018, brick=.022, asphalt=.028, cycle=.034, mark=.042, rail=.046)
 
 def strip(p, half, y, kind, big=None, caps=True):
     n = len(p)
@@ -168,7 +168,7 @@ def dashes(r, off, on, gap, half):
             else: k += 0.5
         s += l
 for r in roads:
-    if r['kind'] in ('asphalt','brick','cycle','clinker'): strip(r['p'], r['w']/2+0.17, Y['kerb'], 'kerb', r['big'])
+    if r['kind'] in ('asphalt','brick','cycle','clinker'): strip(r['p'], r['w']/2+0.17, Y['kerb'], 'kerb', r['big']); strip(r['p'], r['w']/2+0.045, Y['gutter'], 'gutter', r['big'])
     strip(r['p'], r['w']/2, Y[r['kind']], r['kind'], r['big'])
     if r['kind'] == 'asphalt' and r['h'] != 'service':
         if r['one']:

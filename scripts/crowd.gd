@@ -66,6 +66,7 @@ var _people: Array[Array] = []
 var _drawings: Array[MultiMesh] = []
 var _simple_drawings: Array[MultiMesh] = [] ## The same looks with less detail, for far away.
 var _umbrellas := MultiMesh.new()
+var _shades := MultiMesh.new() ## The soft dark spot under everybody's feet.
 var _paths_near := {} # Map square -> [path number, point number] pairs.
 var _posts_near := {} # Map square -> numbers of the fixed places in it.
 var _post_taken := {} # Numbers of the fixed places where somebody stands.
@@ -86,18 +87,26 @@ func _ready() -> void:
 	material.shader = preload("res://people/person.gdshader")
 	material.set_shader_parameter("picture", preload("res://people/people.png"))
 	material.set_shader_parameter("crowd", true)
+	var short_steps: ShaderMaterial = material.duplicate()
+	short_steps.set_shader_parameter("step_size", 0.6)
 	for look in LOOKS:
+		var clothes := short_steps if look.get("outfit", 0) in [BodyShapes.Outfit.LONG_COAT, BodyShapes.Outfit.SKIRT] else material
 		var drawing := MultiMesh.new()
-		_draw_many(drawing, BodyShapes.whole_person(look), people_per_look, material)
+		_draw_many(drawing, BodyShapes.whole_person(look), people_per_look, clothes)
 		var simple := MultiMesh.new()
-		_draw_many(simple, BodyShapes.whole_person(look, true), people_per_look, material).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_draw_many(simple, BodyShapes.whole_person(look, true), people_per_look, clothes).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_simple_drawings.append(simple)
 		_drawings.append(drawing)
 		var group: Array[Someone] = []
 		for i in people_per_look:
 			group.append(Someone.new())
 		_people.append(group)
-	_draw_many(_umbrellas, BodyShapes.umbrella(), people_per_look * LOOKS.size(), material)
+	var cloth: ShaderMaterial = material.duplicate()
+	cloth.set_shader_parameter("umbrella", true)
+	_draw_many(_umbrellas, BodyShapes.umbrella(), people_per_look * LOOKS.size(), cloth)
+	var spot := PlaneMesh.new()
+	spot.size = Vector2(1.1, 1.1)
+	_draw_many(_shades, spot, people_per_look * LOOKS.size(), preload("res://city/textures/mat_shade.res")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _post_place(number: int) -> Vector2:
@@ -124,6 +133,7 @@ func _process(delta: float) -> void:
 	var rain := weather.rain
 	var open_umbrellas := 0
 	var close_by: Array[Someone] = []
+	var everybody := 0
 	for look in _people.size():
 		var close := 0
 		var far := 0
@@ -139,6 +149,8 @@ func _process(delta: float) -> void:
 			_walk(someone, here, distance, delta)
 			someone.umbrella = move_toward(someone.umbrella, wants_umbrella, delta * 1.5)
 			var place := Transform3D(Basis(Vector3.UP, someone.yaw) * Basis.from_scale(someone.size), Vector3(someone.place.x, city.bridge_height(someone.place), someone.place.y))
+			_shades.set_instance_transform(everybody, Transform3D(Basis.IDENTITY, place.origin + Vector3.UP * 0.04))
+			everybody += 1
 			# Only draw what is needed: the detailed body close by, the simple one further away.
 			var drawing := _drawings[look] if distance < detail_distance else _simple_drawings[look]
 			var number := close if distance < detail_distance else far
@@ -157,6 +169,7 @@ func _process(delta: float) -> void:
 		_drawings[look].visible_instance_count = close
 		_simple_drawings[look].visible_instance_count = far
 	_umbrellas.visible_instance_count = open_umbrellas
+	_shades.visible_instance_count = everybody
 
 
 func _hold_umbrella(number: int, color_number: int, open: float, place: Transform3D) -> void:

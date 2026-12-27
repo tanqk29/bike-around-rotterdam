@@ -22,6 +22,10 @@
 - Look: realism in the mood of the game Stray, as far as the laptop allows. Two kinds of
   weather, `weather/sunset.tres` (sunset after rain) and `weather/neon_night.tres` (rainy
   neon night), and `scripts/weather.gd` slides between them. Wet ground, warm windows, haze.
+- The sun keeps `light_angular_distance = 0`: any more, and it shines through buildings. Lamps keep
+  `light_specular = 0`: any more, and puddles show white balls.
+- `_scatter` in `build_city.gd` puts small things in groups. Hiding is measured from the middle of a
+  group, so many small groups cost memory and few big ones make things vanish close by.
 - `night`, `rain` and `wetness` are global shader numbers (0 to 1) that all materials use.
 - Riding around freely is the main thing. Kapsalon delivery is always optional.
 - Physics layers: 1 = world, 2 = bike, 3 = ragdoll.

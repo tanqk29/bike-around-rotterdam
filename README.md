@@ -49,7 +49,7 @@ around. A private hobby project, not for sale.
 | `scripts/first_person.gd`, `scripts/chase_camera.gd` | The two cameras |
 | `scripts/walker.gd` | You, on foot |
 | `scripts/parking.gd` | Getting off and on, locking, theft |
-| `scripts/delivery.gd`, `scripts/kapsalon.gd` | Orders, customers, pay, and the food itself |
+| `scripts/delivery.gd`, `scripts/kapsalon.gd`, `scripts/kapsalon_dish.gd` | Orders, customers, pay, and the food itself |
 | `scripts/finds.gd` | The places to find, and their facts |
 | `scripts/lines.gd` | Everything people say |
 | `scripts/weather.gd`, `scripts/mood.gd` | The weather, and what one kind of weather consists of |
@@ -61,6 +61,8 @@ around. A private hobby project, not for sale.
 | `scripts/hud.gd`, `scripts/round_map.gd`, `scripts/bar.gd`, `scripts/menu.gd` | The screen |
 | `scripts/sounds.gd`, `scripts/save_game.gd` | Sound, and remembering your progress |
 | `tools/city/squares.gd` | Markets, tram stops, bike racks, benches and quay lamps |
+| `tools/city/details.gd` | Tree grates, fallen leaves, café lights, street name signs, waste containers |
+| `tools/city/car.gd` | The three shapes of parked cars |
 | `city/` | The finished city. Made by `tools/city`, not by hand |
 
 ## Things to try
@@ -74,6 +76,7 @@ around. A private hobby project, not for sale.
 - **Pay and tips:** in `main.tscn`, click **Delivery**.
 - **Busier streets:** click **Crowd**, change **People Per Look**. **At Posts** is how many
   of them sell or shop at a market, or wait for the tram.
+- **Café lights in more streets:** add a street name to `CAFE_STREETS` in `tools/city/details.gd`, and build the city again.
 - **More markets:** copy a line of `MARKETS` in `tools/city/squares.gd`, and build the city again.
 - **Where you look:** click **FirstPerson**, change **Look Down** or **Fov**.
 - **New lines or places:** open `scripts/lines.gd` or `scripts/finds.gd` and copy a line.
