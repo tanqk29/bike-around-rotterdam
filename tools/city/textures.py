@@ -33,11 +33,6 @@ def glass(dr, a, box, k, curtain=True, sky=(120,138,146), deep=(34,40,46)):
     x0, y0, x1, y1 = box; h = y1-y0; KIND[y0:y1, x0:x1] = 0; HIGH[y0:y1, x0:x1] = -.7
     for y in range(y0, y1):
         t = (y-y0)/max(1, h); col = np.array(sky)*(1-t)*.75+np.array(deep)*(.35+t*.65); a[y, x0:x1] = col
-    for s in range(3):                                    # Slanted reflection.
-        o = R.integers(-10, x1-x0)
-        for y in range(y0, y1):
-            x = x0+o+(y1-y)//3
-            if x0 <= x < x1-3: a[y, x:x+3+s] += 16
     if curtain:
         m = R.random()
         if m < .45: w = int((x1-x0)*R.uniform(.12, .3)); c = R.choice([(168,160,146),(150,120,96),(120,126,130)]); a[y0:y1, x0:x0+w] = np.array(c)*.8; a[y0:y1, x1-w:x1] = np.array(c)*.8
@@ -139,20 +134,36 @@ for s in range(8):
         solid = (big(kind, .5) > .25).astype(float)[..., None]
         im *= np.clip(1-(near-h)*.55, .5, 1.08)[..., None]                        # Shade in the corners.
         im *= 1+solid*((dirt[s % 3][..., None]-.5)*.5-.06)+solid*fine[k % 2]*.022  # Weather and age.
-        if k == 1: interiors.street(im, s)                                       # Shop windows, signs and graffiti.
-        out = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)); out.putalpha(Image.fromarray((big(kind, .4)*255).astype(np.uint8))); out.save(f'{OUT}/facade_{s*3+k:02d}.png')
+        glass_ = big(kind, .4)
+        if k == 1: glass_ = np.maximum(glass_, interiors.street(im, s)*.5)                                       # Shop windows, signs and graffiti.
+        out = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)); out.putalpha(Image.fromarray((glass_*255).astype(np.uint8))); out.save(f'{OUT}/facade_{s*3+k:02d}.png')
         dx = (np.roll(h, -1, 1)-np.roll(h, 1, 1))*2.2; dy = (np.roll(h, -1, 0)-np.roll(h, 1, 0))*2.2; l = np.sqrt(dx*dx+dy*dy+1)
         Image.fromarray((np.dstack([-dx/l*.5+.5, -dy/l*.5+.5, np.clip(h*.5+.5, 0, 1)])*255).astype(np.uint8)).resize((N, N), Image.LANCZOS).save(f'{OUT}/facade_{s*3+k:02d}_n.png')
 
-# ------------------------------------------------------------ leaves: a tuft of small leaves, seen from the side
-L = 512; tuft = Image.new('RGBA', (L*2, L*2)); dd = ImageDraw.Draw(tuft)
+# ------------------------------------------------------------ leaves: a twig of a plane tree. It grows from the bottom to the top.
+L = 1024; tuft = Image.new('RGBA', (L*2, L*2)); dd = ImageDraw.Draw(tuft); spots = []
+def twig(x, y, an, long, thick, level):
+    steps = 8
+    for k in range(steps):
+        an += R.normal(0, .09); nx, ny = x+math.sin(an)*long/steps, y-math.cos(an)*long/steps; dd.line([(x, y), (nx, ny)], fill=(66, 54, 38, 255), width=max(2, int(thick*(1-k/steps*.6)))); x, y = nx, ny
+        if level < 2 and k > 0: twig(x, y, an+(1 if k % 2 else -1)*R.uniform(.55, 1.0), long*R.uniform(.34, .5), thick*.55, level+1)
+        if level > 0 and k % 2: spots.append((x, y, an+(1 if k % 4 == 1 else -1)*R.uniform(.5, 1.2)))
+    spots.append((x, y, an))
+twig(L, L*2-6, 0, L*1.35, 15, 0); R.shuffle(spots); lobes = [(0, .16), (.42, .3), (.5, .72), (.78, .62), (.62, .86), (.98, 1.06), (.6, 1.18), (.56, 1.42), (.32, 1.42), (0, 2.0)]
+for k, (x, y, an) in enumerate(spots):
+    z = R.uniform(52, 88); wide = R.uniform(.45, 1.0); lum = .62+.5*k/len(spots)+R.normal(0, .08); pick = R.random(); col = np.array((92, 104, 40) if pick < .6 else (138, 124, 44) if pick < .92 else (120, 92, 42))*lum; an += R.normal(0, .5)
+    at = lambda u, v: (x+(math.cos(an)*u*wide+math.sin(an)*v)*z, y+(math.sin(an)*u*wide-math.cos(an)*v)*z); right = [at(u, v) for u, v in lobes]; left_ = [at(-u, v) for u, v in lobes[::-1]]
+    fill = lambda f: (*np.clip(col*f, 0, 255).astype(int), 255); dd.polygon(right+left_, fill=fill(1)); dd.polygon(right+[at(0, .16)], fill=fill(.86)); dd.line([(x, y), at(0, 1.9)], fill=fill(1.25), width=4)
+    for u, v in ((.8, 1.0), (-.8, 1.0), (.4, 1.35), (-.4, 1.35)): dd.line([at(0, .35), at(u, v)], fill=fill(1.18), width=3)
+tuft = tuft.resize((L, L), Image.LANCZOS); arr = np.asarray(tuft).copy(); arr[arr[..., 3] < 60, :3] = (96, 92, 38); Image.fromarray(arr).save(f'{OUT}/leaves.png')
+# ------------------------------------------------------------ plates: sixteen Dutch number plates, one below the other
+from PIL import ImageFont
+import matplotlib
+face = ImageFont.truetype(os.path.join(matplotlib.get_data_path(), 'fonts/ttf/DejaVuSans-Bold.ttf'), 74); sheet = Image.new('RGB', (512, 16*108), (236, 176, 26)); dd = ImageDraw.Draw(sheet)
 for k in range(16):
-    an = R.uniform(0, 6.283); dd.line([(L, L), (L+math.cos(an)*L*.7, L+math.sin(an)*L*.66)], fill=(52, 40, 30, 255), width=7)
-for k in range(5200):
-    an = R.uniform(0, 6.283); lump = .92+.05*math.sin(an*5+1)+.04*math.sin(an*11); q = R.random()**.55*lump*L*.93; x, y = L+q*math.cos(an), L+q*math.sin(an)*.94; z = R.uniform(9, 17)
-    lum = .5+.55*k/5200+R.normal(0, .13); col = np.clip(np.array((96, 102, 42) if R.random() < .75 else (138, 104, 40))*lum, 0, 255).astype(int); an2 = R.uniform(0, 6.283); dx, dy = math.cos(an2)*z, math.sin(an2)*z
-    dd.polygon([(x-dx, y-dy), (x-dx*.3+dy*.42, y-dy*.3-dx*.42), (x+dx*.35+dy*.36, y+dy*.35-dx*.36), (x+dx, y+dy), (x+dx*.35-dy*.36, y+dy*.35+dx*.36), (x-dx*.3-dy*.42, y-dy*.3+dx*.42)], fill=(*col, 255))
-tuft = tuft.resize((L, L), Image.LANCZOS); arr = np.asarray(tuft).copy(); arr[arr[..., 3] < 60, :3] = (70, 68, 32); Image.fromarray(arr).save(f'{OUT}/leaves.png')
+    let = lambda n: ''.join(R.choice(list('BDFGHJKLNPRSTVXZ'), n)); num = lambda n: ''.join(str(R.integers(0, 10)) for _ in range(n)); word = f'{let(1)}-{num(3)}-{let(2)}' if k % 2 else f'{let(2)}-{num(3)}-{let(1)}'
+    y = k*108; dd.rectangle([0, y, 511, y+107], fill=(236, 176, 26), outline=(30, 26, 18), width=5); dd.rectangle([5, y+5, 48, y+102], fill=(24, 58, 150)); dd.text((26, y+84), 'NL', font=face.font_variant(size=22), fill=(240, 240, 240), anchor='mm'); dd.text((280, y+54), word, font=face, fill=(22, 20, 18), anchor='mm')
+sheet.resize((512, 1024), Image.LANCZOS).save(f'{OUT}/plates.png')
 # ------------------------------------------------------------ clouds
 W, H = 2048, 512; f = np.zeros((H, W))
 for o in range(6):

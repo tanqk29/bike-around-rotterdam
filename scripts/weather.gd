@@ -18,7 +18,9 @@ enum Choice { CHANGING, SUNSET, NIGHT }
 @export_range(1.0, 180.0, 1.0) var change_seconds := 50.0
 ## Where the sun goes down, in degrees around you.
 @export var sun_side := -112.0
-@export_range(0.0, 60.0, 0.5) var headlight_strength := 32.0
+@export_range(0.0, 60.0, 0.5) var headlight_strength := 3.5
+## How sharp the shadows of the sun are. Half of this is faster and blurrier.
+@export_enum("2048:2048", "4096:4096") var shadow_size := 4096
 
 var choice := Choice.CHANGING
 ## 0 = sunset after rain, 1 = rainy neon night.
@@ -37,6 +39,8 @@ var _shown := -1.0
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_time_left = minutes_each * 60.0
+	RenderingServer.directional_shadow_atlas_set_size(shadow_size, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	choose(SaveGame.read("weather", Choice.CHANGING))
 	now = _goal
 	_show()
@@ -69,6 +73,7 @@ func _show() -> void:
 	var sky: ShaderMaterial = air.sky.sky_material
 	for part: String in ["top", "middle", "horizon"]:
 		sky.set_shader_parameter(part, _mix(part))
+	sky.set_shader_parameter("dark", smoothstep(0.0, 1.0, now))
 	sky.set_shader_parameter("cloud_color", _mix("clouds"))
 	sky.set_shader_parameter("cloud_amount", _mix("cloud_amount"))
 
@@ -98,7 +103,7 @@ func _show() -> void:
 	RenderingServer.global_shader_parameter_set("wetness", _mix("wetness"))
 	headlight.light_energy = lamps * headlight_strength
 	for glow: Light3D in headlight.get_children(): # A little light on your hands.
-		glow.light_energy = lamps * 0.7
+		glow.light_energy = lamps * 0.06
 	if _rain.emitting != (rain > 0.05):
 		_rain.emitting = not _rain.emitting
 		if choice == Choice.CHANGING and Time.get_ticks_msec() > 5000:

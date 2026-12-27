@@ -5,9 +5,12 @@ extends SceneTree
 const Shape := preload("shape.gd")
 const Squares := preload("squares.gd")
 const Car := preload("car.gd")
+const TreeMaker := preload("tree.gd")
+const ParkedBike := preload("parked_bike.gd")
+const Clutter := preload("clutter.gd")
 const Details := preload("details.gd")
-const HIDE_AT := {mark = 260.0, kerb = 260.0, gutter = 120.0, path = 500.0, rail = 260.0} # metres
-const PAINTS := [Color(0.5, 0.12, 0.1), Color(0.75, 0.75, 0.72), Color(0.2, 0.24, 0.33), Color(0.16, 0.17, 0.17), Color(0.48, 0.5, 0.5), Color(0.27, 0.34, 0.28), Color(0.6, 0.55, 0.43), Color(0.33, 0.42, 0.5)] # Colours of parked cars.
+const HIDE_AT := {mark = 260.0, kerb = 260.0, path = 500.0, rail = 260.0} # metres
+const PAINTS := [Color(0.42, 0.07, 0.06), Color(0.72, 0.73, 0.73), Color(0.11, 0.16, 0.27), Color(0.09, 0.095, 0.1), Color(0.45, 0.47, 0.48), Color(0.16, 0.17, 0.18), Color(0.3, 0.31, 0.32), Color(0.2, 0.27, 0.35)] # Colours of parked cars.
 const NEON := {pink = Color(1.0, 0.2, 0.45), blue = Color(0.15, 0.7, 1.0), amber = Color(1.0, 0.6, 0.18), violet = Color(0.6, 0.3, 1.0), green = Color(0.25, 1.0, 0.55), cream = Color(1.0, 0.82, 0.55)}
 const WORDS := ["BAR", "CAFÉ", "010", "HOTEL", "OPEN", "ROFFA", "TATTOO", "JAZZ", "CLUB", "WELKOM", "24 UUR", "DANSEN", "LIVE", "NACHTWINKEL", "BIOSCOOP", "MAAS", "ROTTERDAM", "KARAOKE", "GEZELLIG", "KUNST"]
 var lights := [] # Every lamp and sign: x, y, z, red, green, blue, reach.
@@ -85,25 +88,27 @@ func _plain(n: String, c: Color, rough := 0.85, metal := 0.0, vertex_color := fa
 func _make_materials() -> void:
 	var fronts := []; for i in 24: fronts.append("facade_%02d" % i)
 	var walls := ["w_red", "w_yellow", "w_dark", "w_concrete", "w_stone", "w_metal"]; var bumps := _picture("bumps")
-	_shader_mat("wall", "wall", {fronts = _pictures("fronts", fronts, ""), fronts_n = _pictures("fronts_n", fronts, "_n"), walls = _pictures("walls", walls, ""), walls_n = _pictures("walls_n", walls, "_n"), bumps = bumps})
-	var sizes := {asphalt = 3.2, cycle = 3.2, tiles = 2.4, brick = 2.4, clinker = 2.4, grass = 3.0, path = 2.5, kerb = 3.0, deck = 3.2}
+	var rooms := []; for i in 48: rooms.append("room_%02d" % i)
+	_shader_mat("wall", "wall", {rooms = _pictures("rooms", rooms, ""), fronts = _pictures("fronts", fronts, ""), fronts_n = _pictures("fronts_n", fronts, "_n"), walls = _pictures("walls", walls, ""), walls_n = _pictures("walls_n", walls, "_n"), bumps = bumps})
+	var sizes := {asphalt = 4.4, cycle = 4.4, tiles = 2.4, brick = 3.9, clinker = 3.7, grass = 3.0, path = 2.5, deck = 4.4}
 	for k in sizes: _shader_mat(k, "ground", {picture = _picture(k), picture_n = _picture(k + "_n"), bumps = bumps, metres = sizes[k], puddles = {grass = 0.35, deck = 0.6}.get(k, 1.0)})
-	_shader_mat("mark", "ground", {picture = load("res://city/textures/deck.res"), picture_n = load("res://city/textures/deck_n.res"), bumps = bumps, metres = 3.2, tint = Color(1.45, 1.44, 1.4)})
-	_shader_mat("roof", "roof", {flat_roof = _picture("roof_flat"), tiles = _picture("roof_tiles"), bumps = bumps})
-	_shader_mat("water", "water", {bumps = bumps}); _shader_mat("bark", "bark", {bumps = bumps}); _plain("sign_white", Color(0.9, 0.9, 0.88), 0.5)
+	_shader_mat("mark", "ground", {picture = load("res://city/textures/deck.res"), picture_n = load("res://city/textures/deck_n.res"), bumps = bumps, metres = 4.4, tint = Color(1.45, 1.44, 1.4)})
+	_shader_mat("roof", "roof", {flat_roof = _picture("roof_flat"), tiles = _picture("roof_tiles"), tiles_n = _picture("roof_tiles_n"), bumps = bumps})
+	_shader_mat("water", "water", {bumps = bumps}); _shader_mat("bark", "bark", {picture = _picture("bark"), picture_n = _picture("bark_n"), bumps = bumps}); _plain("sign_white", Color(0.9, 0.9, 0.88), 0.5)
 	_shader_mat("leaves", "leaves", {picture = _picture("leaves")})
-	_shader_mat("sky", "sky", {clouds = _picture("clouds")})
+	var evening := Image.load_from_file(tex + "/evening.hdr"); evening.convert(Image.FORMAT_RGBAH); ResourceSaver.save(ImageTexture.create_from_image(evening), "res://city/textures/evening.res", ResourceSaver.FLAG_COMPRESS)
+	_shader_mat("sky", "sky", {clouds = _picture("clouds"), evening = load("res://city/textures/evening.res")})
 	_shader_mat("quay", "quay", {picture = _picture("quay"), picture_n = _picture("quay_n"), bumps = bumps})
 	for k in ["concrete"]:
 		var m := StandardMaterial3D.new(); m.albedo_texture = _picture("w_concrete" if k == "concrete" else k); m.normal_enabled = false; m.vertex_color_use_as_albedo = true; m.roughness = 0.9; m.metallic_specular = 0.2; _keep(k, m)
-	_plain("gutter", Color(0.035, 0.033, 0.032), 0.4)
+	_shader_mat("kerb", "kerb", {picture = _picture("asphalt"), bumps = bumps})
 	var iron := StandardMaterial3D.new(); iron.albedo_texture = _picture("cover"); iron.normal_enabled = true; iron.normal_texture = _picture("cover_n"); iron.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; iron.metallic = 0.5; iron.roughness = 0.42; _keep("cover", iron)
 	_plain("rail", Color(0.42, 0.42, 0.41), 0.25, 0.7); _shader_mat("paint", "paint", {bumps = bumps}); _shader_mat("pool", "pool", {}); _shader_mat("low_pool", "pool", {always = true}); _plain("steel", Color(0.72, 0.77, 0.79), 0.6)
 	var g := StandardMaterial3D.new(); g.albedo_color = Color(1, 0.86, 0.55); g.emission_enabled = true; g.emission = Color(1, 0.75, 0.38); g.emission_energy_multiplier = 0.75; _keep("glow", g)
 	var kit := StandardMaterial3D.new(); kit.albedo_color = Color(0.1, 0.1, 0.1); kit.emission_enabled = true; kit.emission_texture = _picture("kapsalon"); kit.emission = Color.BLACK; kit.emission_operator = BaseMaterial3D.EMISSION_OP_ADD; kit.emission_energy_multiplier = 0.95; _keep("kitchen", kit)
 	for k in NEON: _shader_mat("neon_" + k, "neon", {color = NEON[k]})
 	_shader_mat("neon_shop", "neon", {color = Color(1.0, 0.5, 0.12), strength = 0.4})
-	_shader_mat("car", "car", {paints = PackedColorArray(PAINTS)})
+	for kind in 3: var m := Car.sizes(kind); m.merge({paints = PackedColorArray(PAINTS), plates = _picture("plates")}); _shader_mat("car%d" % kind, "car", m)
 	_shader_mat("car_shade", "shade", {square = 0.45, strength = 0.8}); _shader_mat("shade", "shade", {strength = 0.6})
 
 # ------------------------------------------------------------------ helpers
@@ -256,9 +261,10 @@ func _sides(p: PackedVector2Array, top: float, low: float, _k: Vector2i, mat: St
 			for m in order: _strips[key][0].append(q[m]); _strips[key][1].append(n); _strips[key][2].append(uv[m]); _strips[key][3].append(Color.WHITE)
 
 # ------------------------------------------------------------------ trees, lamps, cars, bikes, ships
-func _scatter(n: String, mesh: Mesh, mat: Material, list: Array, place: Callable, tint: Callable, hide: float, shadow := true) -> void:
+func _scatter(n: String, mesh: Mesh, mat: Material, list: Array, place: Callable, tint: Callable, hide: float, shadow := true, show := 0.0) -> void:
+	# "show" is for simple shapes that take over from the detailed ones, this far away.
 	# Hiding is measured from the middle of a group. So small things, which hide early, go in small groups.
-	var small := hide > 0.0 and hide < 200.0; var size: float = data.chunk / 2.0 if small else data.chunk; var by := {}
+	var small := (hide > 0.0 and hide < 200.0) or show > 0.0; var size: float = data.chunk / 2.0 if small else data.chunk; var by := {}
 	for q in list:
 		var t: Transform3D = place.call(q); var k := Vector2i(floori(t.origin.x / size), floori(t.origin.z / size))
 		by.get_or_add(k, []).append([t, q])
@@ -266,7 +272,7 @@ func _scatter(n: String, mesh: Mesh, mat: Material, list: Array, place: Callable
 		var middle := Vector3((k.x + 0.5) * size, 0, (k.y + 0.5) * size); var big := _chunk(middle.x, middle.z)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = mesh; mm.instance_count = by[k].size()
 		for i in by[k].size(): var t: Transform3D = by[k][i][0]; t.origin -= middle; mm.set_instance_transform(i, t); mm.set_instance_color(i, tint.call(by[k][i][1]))
-		var i := MultiMeshInstance3D.new(); i.name = n; i.multimesh = mm; i.material_override = mat; i.visibility_range_end = hide + (25.0 if small else 0.0); i.position = middle - _centre(big)
+		var i := MultiMeshInstance3D.new(); i.name = n; i.multimesh = mm; i.material_override = mat; i.visibility_range_end = hide + (25.0 if small else 0.0); i.position = middle - _centre(big); i.visibility_range_begin = show + 25.0 if show > 0.0 else 0.0
 		if not shadow: i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_chunk_node(big).add_child(i, true)
 func _things() -> void:
@@ -275,24 +281,21 @@ func _things() -> void:
 		data.trees = data.trees.filter(func(t) -> bool: var d := Vector2(t[0] - q.x, t[1] - q.z); var out := d.dot(Vector2(q.nx, q.nz)); return out < -1.0 or out > 12.0 or absf(d.dot(Vector2(q.nz, -q.nx))) > 6.5)
 	_more_lamps(); Squares.new().build(self) # First, because it also adds trees, lamps, bikes and walks.
 	# Trees: a trunk, and pictures of leaves standing through each other.
-	var s := Shape.new(); s.tube(Vector3(0, -0.1, 0), Vector3(0, 0.4, 0), 0.27, Color(0.24, 0.2, 0.17), 10, 0.165); s.tube(Vector3(0, 0.38, 0), Vector3(0, 3.4, 0), 0.167, Color(0.24, 0.2, 0.17), 10, 0.1); s.tube(Vector3(0, 2.7, 0), Vector3(0.9, 4.4, 0.3), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04); s.tube(Vector3(0, 2.9, 0), Vector3(-0.7, 4.6, -0.5), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04)
-	var trunk := s.done(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 16: # Tufts around the middle, each turned another way.
-		var an := i * 2.4; var y := 1.0 - 2.0 * (i + 0.5) / 16.0; var out := Vector3(cos(an) * sqrt(1 - y * y), y * 0.85, sin(an) * sqrt(1 - y * y)); var mid := Vector3(0, 5.1, 0) + out * 1.15
-		var bs := Basis(Vector3.UP, an * 1.7) * Basis(Vector3.RIGHT, rng.randf_range(-0.7, 0.7)); var h := rng.randf_range(1.05, 1.4)
-		for c in [[-1, 1], [1, 1], [1, -1], [-1, 1], [1, -1], [-1, -1]]:
-			var p: Vector3 = mid + bs * Vector3(c[0] * h, c[1] * h, 0); st.set_uv(Vector2(c[0] + 1, 1 - c[1]) / 2); st.set_normal((p - Vector3(0, 4.6, 0)).normalized()); st.set_color(Color.WHITE); st.add_vertex(p)
-	var crown := st.commit()
+	var s: Shape
 	var tp := func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], 0, q[1]))
-	_scatter("Trunks", trunk, mats.bark, data.trees, tp, func(_q) -> Color: return Color.WHITE, 220.0)
-	_scatter("Leaves", crown, mats.leaves, data.trees, tp, func(q) -> Color: var f := fposmod(q[0] * 7.3 + q[1] * 3.1, 1.0); return Color(0.85 + f * 0.4, 0.85 + f * 0.15, 0.8), 520.0)
+	var white := func(_q) -> Color: return Color.WHITE
+	var autumn := func(q) -> Color: var f := fposmod(q[0] * 7.3 + q[1] * 3.1, 1.0); return Color(0.8 + f * 0.35, 0.88 + f * 0.1, 0.8)
+	for kind in 3:
+		var some: Array = data.trees.filter(func(q) -> bool: return posmod(int(q[0] * 5.1 + q[1] * 2.3), 3) == kind); var close := TreeMaker.new().build(kind + 1); var simple := TreeMaker.new().build(kind + 1, true)
+		_scatter("Trunks", close[0], mats.bark, some, tp, white, 60.0); _scatter("Leaves", close[1], mats.leaves, some, tp, autumn, 60.0)
+		_scatter("FarTrunks", simple[0], mats.bark, some, tp, white, 260.0, true, 60.0); _scatter("FarLeaves", simple[1], mats.leaves, some, tp, autumn, 520.0, true, 60.0)
 	for q in data.trees: _hit_box(Transform3D(Basis.IDENTITY, Vector3(q[0], 1, q[1])), Vector3(0.24, 2, 0.24))
 	# Street lamps.
 	s = Shape.new(); var g := Color(0.27, 0.3, 0.29); s.tube(Vector3.ZERO, Vector3(0, 5.2, 0), 0.07, g, 6, 0.045); s.tube(Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.1, g, 8, 0.085); s.tube(Vector3(0, 0, 0), Vector3(0, 0.05, 0), 0.17, g, 8, 0.15); s.box(Vector3(0, 0.62, 0.075), Vector3(0.09, 0.26, 0.04), Color(0.2, 0.22, 0.21)); s.tube(Vector3(0, 5.15, 0), Vector3(0, 5.35, 1.0), 0.035, g); s.box(Vector3(0, 5.33, 1.2), Vector3(0.26, 0.09, 0.66), g, 0.7); s.box(Vector3(0, 5.27, 1.2), Vector3(0.2, 0.03, 0.56), Color(1.0, 0.78, 0.5, 0.5))
 	_scatter("Lamps", s.done(), mats.paint, data.lamps, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1], q[2])), func(_q) -> Color: return Color.WHITE, 260.0)
 	var disc := PlaneMesh.new(); disc.size = Vector2(13, 13)
 	_scatter("LampPools", disc, mats.pool, data.lamps, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1] + 0.06, q[2]) + Basis(Vector3.UP, q[3]) * Vector3(0, 0, 1.2)), func(_q) -> Color: return Color.WHITE, 250.0, false)
-	for q in data.lamps: var l := Vector3(q[0], q[1] + 5.0, q[2]) + Basis(Vector3.UP, q[3]) * Vector3(0, 0, 1.2); lights.append([snappedf(l.x, 0.1), snappedf(l.y, 0.1), snappedf(l.z, 0.1), 1.0, 0.6, 0.28, 13.0])
+	for q in data.lamps: var l := Vector3(q[0], q[1] + 5.0, q[2]) + Basis(Vector3.UP, q[3]) * Vector3(0, 0, 1.2); lights.append([snappedf(l.x, 0.1), snappedf(l.y, 0.1), snappedf(l.z, 0.1), 1.0, 0.89, 0.75, 13.0])
 	for q in data.lamps: _hit_box(Transform3D(Basis.IDENTITY, Vector3(q[0], q[1] + 1, q[2])), Vector3(0.14, 2, 0.14))
 	_furniture()
 	# Parked cars.
@@ -303,15 +306,15 @@ func _things() -> void:
 	_scatter("Covers", lid, mats.cover, covers, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q.x), Vector3(q.x, 0.037, q.y)), func(_q) -> Color: return Color.WHITE, 45.0, false); print("covers ", covers.size())
 	var w := Color(1, 1, 1); var flat := PlaneMesh.new(); flat.size = Vector2(2.7, 5.2); var under := func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.045, q[1]))
 	_scatter("CarShade", flat, mats.car_shade, data.cars, under, func(_q) -> Color: return Color.WHITE, 110.0, false)
-	for kind in 3: _scatter("Cars", Car.build(kind), mats.car, data.cars.filter(func(q) -> bool: return [0, 1, 0, 1, 0, 2, 1, 0][posmod(int(q[0] * 3.7 + q[1]), 8)] == kind), func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.02, q[1])), func(q) -> Color: return Color(1, 1, 1, (q[3] + 1) / 16.0), 240.0)
+	for kind in 3: _scatter("Cars", Car.build(kind), mats["car%d" % kind], data.cars.filter(func(q) -> bool: return [0, 1, 0, 1, 0, 2, 1, 0][posmod(int(q[0] * 3.7 + q[1]), 8)] == kind), func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.02, q[1])), func(q) -> Color: return Color(1, 1, 1, (q[3] + 1) / 16.0), 240.0)
 	for q in data.cars: _hit_box(Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.7, q[1])), Vector3(1.7, 1.4, 4.2))
 	# Parked bikes.
-	s = Shape.new(); var k := Color(0.09, 0.09, 0.09)
-	for z in [-0.55, 0.55]: s.wheel(Vector3(0, 0.34, z), 0.33, 0.022, k); s.tube(Vector3(0, 0.05, z), Vector3(0, 0.63, z), 0.006, Color(0.5, 0.5, 0.5), 3); s.tube(Vector3(0, 0.34, z - 0.29), Vector3(0, 0.34, z + 0.29), 0.006, Color(0.5, 0.5, 0.5), 3)
-	for q in [[Vector3(0, 0.34, 0.55), Vector3(0, 0.3, 0.1)], [Vector3(0, 0.3, 0.1), Vector3(0, 0.88, 0.27)], [Vector3(0, 0.34, 0.55), Vector3(0, 0.76, 0.24)], [Vector3(0, 0.3, 0.1), Vector3(0, 0.72, -0.33)], [Vector3(0, 0.76, 0.24), Vector3(0, 0.84, -0.3)], [Vector3(0, 0.34, -0.55), Vector3(0, 1.0, -0.25)]]: s.tube(q[0], q[1], 0.018, w, 4)
-	s.tube(Vector3(-0.27, 1.05, -0.1), Vector3(0, 1.02, -0.25), 0.014, k, 3); s.tube(Vector3(0.27, 1.05, -0.1), Vector3(0, 1.02, -0.25), 0.014, k, 3); s.box(Vector3(0, 0.92, 0.3), Vector3(0.17, 0.06, 0.26), k, 0.8); s.box(Vector3(0, 0.72, 0.6), Vector3(0.13, 0.03, 0.4), k); s.box(Vector3(0, 0.3, 0.1), Vector3(0.3, 0.03, 0.06), k); s.box(Vector3(0, 0.98, -0.62), Vector3(0.36, 0.22, 0.26), Color(0.4, 0.3, 0.2), 1.1)
-	var frame := [Color(0.12, 0.12, 0.13), Color(0.2, 0.28, 0.22), Color(0.45, 0.12, 0.1), Color(0.15, 0.15, 0.16), Color(0.25, 0.32, 0.42), Color(0.55, 0.55, 0.52)]
-	_scatter("ParkedBikes", s.done(), mats.paint, data.bikes, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]) * Basis(Vector3.BACK, 0.1), Vector3(q[0], 0, q[1])), func(q) -> Color: return frame[int(q[3])], 85.0, false)
+	var frame := [Color(0.09, 0.09, 0.1), Color(0.17, 0.24, 0.19), Color(0.42, 0.1, 0.09), Color(0.13, 0.13, 0.14), Color(0.2, 0.28, 0.4), Color(0.6, 0.6, 0.57)]
+	var leaning := func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[2]) * Basis(Vector3.BACK, 0.05 + 0.09 * fposmod(q[0] * 3.3, 1.0)), Vector3(q[0], 0, q[1]))
+	for kind in 3:
+		var some: Array = data.bikes.filter(func(q) -> bool: return posmod(int(q[0] * 7.7 + q[1] * 3.1), 3) == kind); var close := ParkedBike.build(kind); var simple := ParkedBike.build(kind, true); var paint := func(q) -> Color: return frame[int(q[3])]
+		_scatter("BikeFrames", close[0], mats.paint, some, leaning, paint, 30.0); _scatter("BikeParts", close[1], mats.paint, some, leaning, white, 30.0)
+		_scatter("FarFrames", simple[0], mats.paint, some, leaning, paint, 100.0, false, 30.0); _scatter("FarParts", simple[1], mats.paint, some, leaning, white, 100.0, false, 30.0)
 	for q in data.bikes: _hit_box(Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.5, q[1])), Vector3(0.12, 1, 1.5))
 	# Old ships in the harbours, made from their real outline.
 	var ships := {}
@@ -364,8 +367,12 @@ func _furniture() -> void:
 		lists[kind].append([at, turn]); 
 		for x in ([-1.4, 0.0, 1.4] if kind == 3 else [0.0]): _hit_box(Transform3D(turn, at + turn.x * x + Vector3.UP * 0.45), sizes[kind])
 	for i in 4: _scatter(["Benches", "Bins", "Flowers", "Bollards"][i], shapes[i].done(), mats.paint, lists[i], func(q) -> Transform3D: return Transform3D(q[1], q[0]), func(_q) -> Color: return Color.WHITE, 90.0, false)
-	Details.new().build(self)
+	Details.new().build(self); Clutter.new().build(self)
 	print("furniture ", lists.map(func(l) -> int: return l.size()))
+## The same sum as in wall.gdshader. Below 0.42 there is a row of shops at the bottom of this wall.
+func _house_number(c: Color) -> float: # The graphics card keeps colours in 256 steps.
+	return fposmod(sin(Vector3(int(c.r * 255.0) / 255.0, int(c.g * 255.0) / 255.0, int(c.b * 255.0) / 255.0).dot(Vector3(12.9, 78.2, 37.7))) * 4375.5, 1.0)
+func _has_shops(b: Array) -> bool: return roundi(b[5].a * 255.0) % 3 == 0 and _house_number(b[5]) < 0.42
 ## Awnings above some of the shops, and rain pipes at the corners of houses.
 func _on_the_walls() -> void:
 	var dice := func(x: float, y: float) -> float: return fposmod(sin(x * 127.1 + y * 311.7) * 43758.5, 1.0)
@@ -380,9 +387,7 @@ func _on_the_walls() -> void:
 		var out: Vector3 = b[2]; out.y = 0; out = out.normalized(); var turn := Basis(Vector3.UP.cross(out), Vector3.UP, out); var c: Color = b[5]; var long: float = b[0].distance_to(b[1])
 		var brick: bool = roundi(c.a * 255.0) / 3 % 8 in [0, 1, 2, 5]
 		if brick and b[6] < 24.0: pipes.append([b[0].lerp(b[1], 0.22 / long) + out * 0.08, turn, b[6]])
-		# The same sum as in wall.gdshader: is there a row of shops at the bottom of this wall?
-		c = Color(int(c.r * 255.0) / 255.0, int(c.g * 255.0) / 255.0, int(c.b * 255.0) / 255.0, c.a) # The graphics card keeps colours in 256 steps.
-		var house := fposmod(sin(Vector3(c.r, c.g, c.b).dot(Vector3(12.9, 78.2, 37.7))) * 4375.5, 1.0)
+		var house := _house_number(c)
 		var mid: Vector3 = b[0].lerp(b[1], 0.5) + out * 2.5
 		if roundi(c.a * 255.0) % 3 != 0 or house > 0.42 or not walked.has(Vector2i(floori(mid.x / 5.0), floori(mid.z / 5.0))): continue
 		var from: float = minf(b[3], b[4]); var to: float = maxf(b[3], b[4]); var wide := long / (to - from)
@@ -630,7 +635,7 @@ func _neon() -> void:
 		if blade: word = "\n".join(word.split(""))
 		var high := 0.55 if blade else rng.randf_range(0.55, 0.85)
 		if not meshes.has([word, high]): meshes[[word, high]] = _letters(word, high)
-		var m: ArrayMesh = meshes[[word, high]]; var size := m.get_aabb().size; var at := mid + Vector3.UP * (4.6 if blade else 3.55) + out * ((size.x / 2 + 0.35) if blade else 0.16)
+		var m: ArrayMesh = meshes[[word, high]]; var size := m.get_aabb().size; var at := mid + Vector3.UP * (3.75 - m.get_aabb().position.y if blade else 4.0) + out * ((size.x / 2 + 0.35) if blade else 0.16)
 		var turn := Basis(Vector3.UP.cross(out), Vector3.UP, out)
 		if blade: turn = turn * Basis(Vector3.UP, PI / 2)
 		var sign := _add(root, "Sign", m, mats["neon_" + hue], false, 260.0); sign.transform = Transform3D(turn, at)

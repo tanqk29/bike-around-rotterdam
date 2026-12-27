@@ -46,7 +46,7 @@ func _take(at: Vector2, room: float) -> void: b._know("thing", at, room)
 func _place(at: Vector2, out: Vector2) -> Transform3D: # Stands at "at" and looks towards "out".
 	var z := Vector3(out.x, 0, out.y); return Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), Vector3(at.x, 0, at.y))
 func _post(at: Vector2, look: Vector2) -> void: b.posts.append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(atan2(-look.x, -look.y), 0.01)])
-func _light(at: Vector3, reach: float) -> void: b.lights.append([snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1), 1.0, 0.64, 0.32, reach])
+func _light(at: Vector3, reach: float) -> void: b.lights.append([snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1), 1.0, 0.87, 0.7, reach])
 func _spread(n: String, mesh: Mesh, mat: Material, list: Array, hide: float, shadow := false) -> void:
 	b._scatter(n, mesh, mat, list, func(q) -> Transform3D: return q[0], func(q) -> Color: return q[1] if q.size() > 1 else Color.WHITE, hide, shadow)
 

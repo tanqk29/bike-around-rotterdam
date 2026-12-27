@@ -9,6 +9,8 @@ uniform sampler2DArray fronts_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray walls : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray walls_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D bumps : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray rooms : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+const vec3 ROOM = vec3(1.0, 0.875, 1.667); // Size of a room, in windows of 3 metres.
 const int WALL[8] = {0, 1, 3, 3, 4, 0, 2, 5}; // Which wall belongs to which style.
 varying flat float layer;
 varying flat float house;
@@ -18,37 +20,15 @@ float dice(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5);
 }
 
-// A simple room behind the glass: finds where your view hits a wall, floor or ceiling.
-vec3 room(vec2 at, vec3 view, vec2 window) {
-	vec3 from = vec3(fract(at), 0.0);
+// A room behind the glass. The photo (see rooms.gd) was taken from 3 metres in front of the window.
+// We find where your view hits a wall, floor or ceiling, and look up that spot in the photo.
+vec3 room(vec2 at, vec3 view, float number) {
+	vec3 from = vec3(fract(at.x), min(fract(at.y), ROOM.y), 0.0);
 	vec3 way = view + vec3(0.0001);
-	vec3 far = (vec3(step(0.0, way.x), step(0.0, way.y), 1.1) - from) / way;
-	float reach = min(min(far.x, far.y), far.z);
-	vec3 hit = from + way * reach;
-	vec3 paint = mix(vec3(0.75, 0.68, 0.58), vec3(0.45, 0.5, 0.48), dice(window + 5.0));
-	if (far.y <= reach) paint = way.y > 0.0 ? vec3(0.8) : vec3(0.3, 0.2, 0.13);
-	if (far.z <= reach) { // Something against the back wall: a cupboard or a picture.
-		vec2 thing = abs(hit.xy - vec2(0.25 + 0.5 * dice(window + 2.0), 0.35 + 0.3 * dice(window + 9.0))) - vec2(0.16, 0.12 + 0.2 * dice(window + 4.0));
-		if (max(thing.x, thing.y) < 0.0) paint *= vec3(0.35, 0.28, 0.25);
-	}
-	vec3 lamp = hit - vec3(0.5, 0.86, 0.55);
-	float bright = 0.18 + 1.0 / (1.0 + 7.0 * dot(lamp, lamp));
-	// Something just behind the window: curtains, a plant or a blind.
-	vec2 near = from.xy + way.xy * 0.12 / way.z;
-	float kind = dice(window + 13.0);
-	if (kind < 0.4 && abs(near.x - 0.5) > 0.36 - 0.16 * dice(window + 15.0)) {
-		paint = mix(vec3(0.7, 0.62, 0.5), vec3(0.42, 0.22, 0.18), dice(window + 17.0)) * (0.75 + 0.25 * sin(near.x * 110.0));
-		bright = 0.55;
-	} else if (kind > 0.4 && kind < 0.72) {
-		vec2 plant = near - vec2(0.25 + 0.5 * dice(window + 19.0), 0.3);
-		float leaves = 0.13 + 0.05 * sin(atan(plant.y, plant.x) * 9.0 + kind * 40.0);
-		if (length(plant * vec2(1.0, 0.75)) < leaves) { paint = vec3(0.13, 0.22, 0.09); bright = 0.5; }
-		if (abs(plant.x) < 0.06 && plant.y < -0.1) { paint = vec3(0.5, 0.26, 0.16); bright = 0.45; }
-	} else if (kind > 0.8 && near.y > 0.35 + 0.4 * dice(window + 21.0)) {
-		paint = vec3(0.72, 0.68, 0.6) * (0.7 + 0.3 * step(0.25, fract(near.y * 22.0)));
-		bright = 0.6;
-	}
-	return paint * bright;
+	vec3 far = (vec3(step(0.0, way.x), step(0.0, way.y), 1.0) * ROOM - from) / way;
+	vec3 hit = from + way * min(min(far.x, far.y), far.z);
+	vec2 seen = (hit.xy - ROOM.xy * 0.5) / (1.0 + hit.z) / ROOM.xy + 0.5;
+	return textureGrad(rooms, vec3(seen.x, 1.0 - seen.y, number), dFdx(at) * 0.6, dFdy(at) * 0.6).rgb;
 }
 
 void vertex() {
@@ -62,13 +42,14 @@ void fragment() {
 	vec2 dx = dFdx(at);
 	vec2 dy = dFdy(at);
 	float picture = layer;
+	float pick = 0.0;
 	// 0 = shop, 1 = front door, 2 = garage, 3 = office.
 	float street_row = house < 0.42 ? 0.0 : house < 0.68 ? 1.0 : house < 0.78 ? 2.0 : 3.0;
 	bool street = mod(layer, 3.0) < 0.5 && UV.y < 1.0; // Doors, shops, garages.
 	if (street) {
 		// Every shop picks one of 32 fronts, so neighbours are different.
 		float number = floor(UV.x);
-		float pick = mod(number * 11.0, 32.0); // The same one only comes back after 32 shops.
+		pick = mod(number * 11.0 + floor(house * 97.0), 32.0); // The same one only comes back after 32 shops.
 		at.x = (mod(pick, 4.0) + clamp(fract(UV.x), 0.004, 0.996)) / 4.0;
 		picture = floor(pick / 4.0) * 3.0 + 1.0;
 		at.y = (street_row + 1.0 - clamp(UV.y, 0.004, 0.996)) / 4.0;
@@ -96,6 +77,10 @@ void fragment() {
 	float age = texture(bumps, vec2(UV.x / 6.0, UV.y / 9.0) + house).r;
 	float drip = texture(bumps, vec2(UV.x * 0.9 + house * 3.0, UV.y / 14.0)).r;
 	float dirt = mix(0.72, 1.12, age) * mix(0.8, 1.06, drip) * mix(0.62, 1.0, smoothstep(0.0, 1.8, height + (age - 0.5)));
+	// Rain runs down from every window sill and leaves dark streaks; at the foot the wall is damp and green.
+	float streak = texture(bumps, vec2(UV.x * 1.9 + house, UV.y / 40.0)).r * 0.55 + texture(bumps, vec2(UV.x * 3.1, UV.y / 11.0 + house)).r * 0.45;
+	dirt *= 1.0 - 0.3 * smoothstep(0.46, 0.75, streak) * smoothstep(0.32, 0.0, abs(fract(UV.y) - 0.02) * 1.2);
+	dirt *= mix(0.6, 1.0, smoothstep(0.2, 1.3, height + (age - 0.5) * 1.6));
 	vec3 color = mix(seen.rgb, brick, bare) * mix(vec3(1.0), COLOR.rgb, max(bare, 0.4)) * mix(dirt, 1.0, glass);
 	vec2 bump = mix(seen_n.xy, brick_n.xy + (seen_n.xy - 0.5), bare) * 2.0 - 1.0;
 	bump *= 1.0 - glass;
@@ -106,29 +91,44 @@ void fragment() {
 	float home = shop ? 1.0 : step(dice(window), mix(0.2, 0.42, night));
 	vec3 lamp = mix(vec3(1.0, 0.52, 0.2), vec3(1.0, 0.76, 0.48), dice(window + 7.0));
 	lamp = dice(window + 3.0) > 0.88 ? vec3(0.28, 0.55, 0.8) : lamp; // Somebody watches TV.
-	lamp = shop ? mix(lamp, vec3(1.0, 0.88, 0.7), 0.75) : lamp;
+	lamp = mix(lamp, vec3(1.0, 0.95, 0.88), shop ? 0.9 : 0.55); // The photo already has the colour of its own lamps.
 	vec3 view = normalize(VERTEX);
-	vec3 inside = vec3(0.42, 0.38, 0.32);
-	if (glass > 0.01 && length(VERTEX) < mix(35.0, 70.0, home)) { // Too far away to look inside.
-		inside = room(UV, vec3(dot(view, side), dot(view, up), max(-dot(view, NORMAL), 0.05)), window);
-	}
-	float curtain = smoothstep(0.1, 0.2, dot(seen.rgb, vec3(0.33))) * (street && street_row > 2.5 ? 0.0 : 1.0);
-	vec3 light = lamp * mix(inside, seen.rgb * 1.6, curtain) * glass * home * (0.5 + 0.8 * dice(window + 11.0)) * mix(0.7, 1.1, night) * (shop ? 0.95 : 1.0);
+	float photo = shop ? pick : 32.0 + floor(dice(window + 23.0) * 16.0);
+	vec3 inside = room(UV, vec3(dot(view, side), dot(view, up), max(-dot(view, NORMAL), 0.05)), photo) * 1.5;
+	float curtain = smoothstep(0.1, 0.2, dot(seen.rgb, vec3(0.33))) * (street && (shop || street_row > 2.5) ? 0.0 : 1.0);
+	vec3 light = lamp * mix(inside, seen.rgb * 1.6, curtain) * glass * home * (0.5 + 0.8 * dice(window + 11.0)) * mix(shop ? 0.6 : 0.42, 0.95, night) * (shop ? 0.85 : 1.0);
 
-	// The sign above a shop window is a neon sign.
+	// The sign above a shop window: neon letters, a box with a lamp inside, or just paint.
 	float high = fract(UV.y);
-	if (shop && high > 0.815 && high < 0.95 && abs(fract(UV.x) - 0.5) < 0.455) {
+	if (shop && high > 0.8 && high < 0.965 && abs(fract(UV.x) - 0.5) < 0.47) {
+		float kind = dice(vec2(floor(UV.x) + 3.0, house * 50.0));
 		float hue = dice(vec2(floor(UV.x), house * 50.0));
-		vec3 neon = hue < 0.3 ? vec3(1.0, 0.12, 0.38) : hue < 0.55 ? vec3(0.08, 0.7, 0.95) : hue < 0.8 ? vec3(1.0, 0.45, 0.1) : vec3(0.5, 0.2, 1.0);
-		light = neon * smoothstep(0.4, 0.6, seen.r) * mix(0.8, 3.2, night) + neon * 0.05 * night;
+		float word = high > 0.815 && high < 0.95 ? smoothstep(0.4, 0.6, seen.r) : 0.0;
+		vec3 board = hue < 0.2 ? vec3(0.16, 0.02, 0.02) : hue < 0.4 ? vec3(0.02, 0.05, 0.12) : hue < 0.55 ? vec3(0.42, 0.38, 0.3) : hue < 0.7 ? vec3(0.03, 0.09, 0.06) : hue < 0.85 ? vec3(0.03) : vec3(0.36, 0.2, 0.03);
+		if (kind < 0.35) { // Neon.
+			vec3 neon = hue < 0.3 ? vec3(1.0, 0.12, 0.38) : hue < 0.55 ? vec3(0.08, 0.7, 0.95) : hue < 0.8 ? vec3(1.0, 0.45, 0.1) : vec3(0.5, 0.2, 1.0);
+			color = mix(color, vec3(0.03), 0.7);
+			light = neon * word * mix(0.8, 3.2, night) + neon * 0.05 * night;
+		} else if (kind < 0.7) { // A box of milky glass.
+			vec3 milk = mix(vec3(1.0, 0.93, 0.8), vec3(0.85, 0.95, 1.0), step(0.55, hue));
+			color = mix(milk * 0.6, board * 0.6, word);
+			light = color * mix(0.3, 0.95, night) * (0.8 + 0.4 * smoothstep(0.8, 0.88, high) * smoothstep(0.965, 0.9, high));
+		} else { // Paint on wood.
+			color = mix(board, dot(board, vec3(1.0)) > 0.7 ? vec3(0.04) : vec3(0.62, 0.56, 0.44), word) * dirt;
+			light = vec3(0.0);
+		}
 	}
-	if (home < 0.5) color = mix(color, inside * 0.22, glass * (1.0 - curtain) * smoothstep(35.0, 25.0, length(VERTEX))); // Nobody home: a dark room.
+	if (home < 0.5) light += inside * 0.05 * (1.0 - night * 0.96) * glass * (1.0 - curtain); // Nobody home: a dark room.
+	// Glass hardly has a colour of its own: you see the sky in it. No two panes hang exactly straight.
+	color = mix(color, vec3(0.01), glass * (1.0 - curtain * 0.75));
+	vec2 crooked = vec2(dice(floor(UV * 2.0) + house), dice(floor(UV * 2.0) + house + 3.7)) - 0.5;
+	NORMAL = normalize(NORMAL + (side * crooked.x + up * crooked.y) * 0.035 * glass);
 	// The foot of the wall: a strip of dark, damp stone.
+	color = mix(color, color * vec3(0.75, 0.95, 0.6), smoothstep(1.1, 0.2, height + (streak - 0.5) * 2.0) * bare);
 	float foot = smoothstep(0.34, 0.31, height) * bare;
-	color = mix(color, vec3(0.055, 0.053, 0.052) * mix(0.7, 1.3, age), foot);
-	ALBEDO = color * mix(1.0, 0.62, wetness * (1.0 - glass)) * mix(1.0, 0.35, glass * home);
+	color = mix(color, vec3(0.1, 0.097, 0.094) * mix(0.7, 1.3, age), foot);
+	ALBEDO = color * mix(1.0, 0.62, wetness * (1.0 - glass));
 	EMISSION = light;
 	ROUGHNESS = mix(mix(mix(0.5, 0.92, bare), mix(0.3, 0.6, bare), wetness * (1.0 - 0.4 * foot)), 0.08, glass);
-	METALLIC = glass * 0.25;
-	SPECULAR = mix(0.35, 0.7, glass);
+	SPECULAR = mix(0.35, 0.85, glass);
 }

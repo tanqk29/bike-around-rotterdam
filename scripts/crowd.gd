@@ -5,8 +5,8 @@ extends Node3D
 ## MultiMesh), which is why so many people cost so little.
 
 @export var city: City
-## How many people of each of the 16 looks.
-@export_range(0, 30, 1) var people_per_look := 8
+## How many people of each of the 19 looks.
+@export_range(0, 30, 1) var people_per_look := 7
 @export var weather: Weather
 ## How many of them open an umbrella when it rains.
 @export_range(0.0, 1.0, 0.05) var umbrellas := 0.45
@@ -21,29 +21,16 @@ extends Node3D
 ## They appear and disappear this far away, in metres.
 @export_range(30.0, 200.0, 5.0) var reach := 95.0
 
-## Closer than this you see fingers, glasses and shadows.
+## Closer than this you see fingers and faces in full detail.
 @export_range(5.0, 60.0, 1.0) var detail_distance := 22.0
 
 const CELL := 40.0
-## What everybody wears. See body_shapes.gd for all the choices.
-const LOOKS: Array[Dictionary] = [
-	{head = BodyShapes.Head.SHORT},
-	{head = BodyShapes.Head.LONG, woman = true, bag = true},
-	{head = BodyShapes.Head.CAP, outfit = BodyShapes.Outfit.HOODIE, backpack = true},
-	{head = BodyShapes.Head.SHORT, outfit = BodyShapes.Outfit.LONG_COAT, scarf = true, glasses = true},
-	{head = BodyShapes.Head.HEADSCARF, outfit = BodyShapes.Outfit.LONG_COAT, woman = true, bag = true},
-	{head = BodyShapes.Head.BOB, outfit = BodyShapes.Outfit.SKIRT, woman = true},
-	{head = BodyShapes.Head.BALD, outfit = BodyShapes.Outfit.PUFFER, beard = true},
-	{head = BodyShapes.Head.BUN, outfit = BodyShapes.Outfit.LONG_COAT, woman = true, scarf = true},
-	{head = BodyShapes.Head.CURLY, outfit = BodyShapes.Outfit.HOODIE},
-	{head = BodyShapes.Head.CURLY, woman = true, backpack = true},
-	{head = BodyShapes.Head.BEANIE, outfit = BodyShapes.Outfit.PUFFER, scarf = true},
-	{head = BodyShapes.Head.PONYTAIL, outfit = BodyShapes.Outfit.PUFFER, woman = true},
-	{head = BodyShapes.Head.HOOD, outfit = BodyShapes.Outfit.HOODIE, backpack = true},
-	{head = BodyShapes.Head.SHORT, outfit = BodyShapes.Outfit.HOODIE, beard = true, bag = true},
-	{head = BodyShapes.Head.BEANIE, woman = true, glasses = true, bag = true},
-	{head = BodyShapes.Head.BALD, outfit = BodyShapes.Outfit.LONG_COAT, glasses = true},
-]
+## Folders in people/looks. Everybody is there except you and the cook of the kapsalon shop.
+const LOOKS: Array[String] = ["Male_Adult_20", "Female_Adult_04", "Male_Adult_12", "Female_Adult_14", "Male_Adult_18", "Female_Adult_07",
+		"Male_Adult_10", "Female_Adult_06", "Male_Adult_03", "Female_Adult_09", "Male_Adult_17", "Business_Female_01", "Male_Adult_05",
+		"Female_Adult_11", "Male_Adult_04", "Female_Adult_05", "Male_Adult_02", "Delivery_Male_01", "Male_Adult_13"]
+enum { IDLE, PHONE, WAIT_WITH_UMBRELLA, TALK } ## What somebody does while standing still.
+## Colours of the umbrellas.
 const JACKETS: Array[Color] = [Color(0.12, 0.13, 0.15), Color(0.62, 0.55, 0.43), Color(0.45, 0.13, 0.11), Color(0.16, 0.22, 0.36),
 		Color(0.24, 0.29, 0.2), Color(0.52, 0.53, 0.54), Color(0.7, 0.48, 0.14), Color(0.3, 0.2, 0.15), Color(0.13, 0.36, 0.38),
 		Color(0.78, 0.74, 0.67), Color(0.36, 0.17, 0.27), Color(0.07, 0.07, 0.08), Color(0.33, 0.43, 0.56)]
@@ -55,7 +42,8 @@ class Someone:
 	var place := Vector2.INF
 	var pace := 1.3 ## 0 = standing still.
 	var yaw := 0.0
-	var step := 0.0
+	var step := 0.0 ## Which part of a step: 0 to 1.
+	var doing := IDLE
 	var side := 0.0 ## How far from the middle of the pavement.
 	var size := Vector3.ONE ## Some are tall and thin, some short and wide.
 	var umbrella := 0.0 ## 1 = open. They do not all open at the same moment.
@@ -66,6 +54,7 @@ var _people: Array[Array] = []
 var _drawings: Array[MultiMesh] = []
 var _simple_drawings: Array[MultiMesh] = [] ## The same looks with less detail, for far away.
 var _umbrellas := MultiMesh.new()
+var _phones := MultiMesh.new()
 var _shades := MultiMesh.new() ## The soft dark spot under everybody's feet.
 var _paths_near := {} # Map square -> [path number, point number] pairs.
 var _posts_near := {} # Map square -> numbers of the fixed places in it.
@@ -83,27 +72,29 @@ func _ready() -> void:
 			_paths_near.get_or_add(square, []).append(Vector2i(number, i))
 	for number in city.posts.size():
 		_posts_near.get_or_add(Vector2i((_post_place(number) / CELL).floor()), []).append(number)
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://people/person.gdshader")
-	material.set_shader_parameter("picture", preload("res://people/people.png"))
-	material.set_shader_parameter("crowd", true)
-	var short_steps: ShaderMaterial = material.duplicate()
-	short_steps.set_shader_parameter("step_size", 0.6)
 	for look in LOOKS:
-		var clothes := short_steps if look.get("outfit", 0) in [BodyShapes.Outfit.LONG_COAT, BodyShapes.Outfit.SKIRT] else material
 		var drawing := MultiMesh.new()
-		_draw_many(drawing, BodyShapes.whole_person(look), people_per_look, clothes)
-		var simple := MultiMesh.new()
-		_draw_many(simple, BodyShapes.whole_person(look, true), people_per_look, clothes).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_simple_drawings.append(simple)
+		_draw_many(drawing, load("res://people/looks/%s/near.res" % look), people_per_look)
 		_drawings.append(drawing)
+		var simple := MultiMesh.new()
+		_draw_many(simple, load("res://people/looks/%s/far.res" % look), people_per_look)
+		_simple_drawings.append(simple)
 		var group: Array[Someone] = []
 		for i in people_per_look:
 			group.append(Someone.new())
 		_people.append(group)
-	var cloth: ShaderMaterial = material.duplicate()
-	cloth.set_shader_parameter("umbrella", true)
-	_draw_many(_umbrellas, BodyShapes.umbrella(), people_per_look * LOOKS.size(), cloth)
+	var cloth := ShaderMaterial.new()
+	cloth.shader = preload("res://people/umbrella.gdshader")
+	_draw_many(_umbrellas, UmbrellaShape.make(), people_per_look * LOOKS.size(), cloth)
+	var phone := BoxMesh.new()
+	phone.size = Vector3(0.072, 0.15, 0.009)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.03, 0.03, 0.035)
+	glass.roughness = 0.15
+	glass.emission_enabled = true
+	glass.emission = Color(0.55, 0.7, 1.0)
+	glass.emission_energy_multiplier = 0.35
+	_draw_many(_phones, phone, people_per_look * LOOKS.size(), glass)
 	var spot := PlaneMesh.new()
 	spot.size = Vector2(1.1, 1.1)
 	_draw_many(_shades, spot, people_per_look * LOOKS.size(), preload("res://city/textures/mat_shade.res")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -113,7 +104,7 @@ func _post_place(number: int) -> Vector2:
 	return Vector2(city.posts[number][0], city.posts[number][1])
 
 
-func _draw_many(drawing: MultiMesh, mesh: Mesh, how_many: int, material: Material) -> MultiMeshInstance3D:
+func _draw_many(drawing: MultiMesh, mesh: Mesh, how_many: int, material: Material = null) -> MultiMeshInstance3D:
 	drawing.transform_format = MultiMesh.TRANSFORM_3D
 	drawing.use_colors = true
 	drawing.use_custom_data = true
@@ -132,6 +123,7 @@ func _process(delta: float) -> void:
 	var here := Vector2(eye.x, eye.z)
 	var rain := weather.rain
 	var open_umbrellas := 0
+	var open_phones := 0
 	var close_by: Array[Someone] = []
 	var everybody := 0
 	for look in _people.size():
@@ -146,7 +138,7 @@ func _process(delta: float) -> void:
 					continue
 				wants_umbrella = 1.0 if rain > someone.likes_rain else 0.0
 				someone.umbrella = wants_umbrella
-			_walk(someone, here, distance, delta)
+			_walk(someone, here, distance, delta, _drawings[look].mesh.get_meta("step"))
 			someone.umbrella = move_toward(someone.umbrella, wants_umbrella, delta * 1.5)
 			var place := Transform3D(Basis(Vector3.UP, someone.yaw) * Basis.from_scale(someone.size), Vector3(someone.place.x, city.bridge_height(someone.place), someone.place.y))
 			_shades.set_instance_transform(everybody, Transform3D(Basis.IDENTITY, place.origin + Vector3.UP * 0.04))
@@ -155,8 +147,8 @@ func _process(delta: float) -> void:
 			var drawing := _drawings[look] if distance < detail_distance else _simple_drawings[look]
 			var number := close if distance < detail_distance else far
 			drawing.set_instance_transform(number, place)
-			drawing.set_instance_color(number, _color(someone, look, i))
-			drawing.set_instance_custom_data(number, Color(someone.step, fposmod(i * 0.377 + look * 0.213, 1.0), pow(fposmod(i * 0.61 + look * 0.29, 1.0), 1.4), someone.umbrella))
+			drawing.set_instance_color(number, Color.WHITE)
+			drawing.set_instance_custom_data(number, Color(someone.step if someone.pace > 0.0 else -1.0, fposmod(i * 0.377 + look * 0.213, 1.0), someone.doing, someone.umbrella))
 			if distance < detail_distance:
 				_keep_apart(someone, close_by, delta)
 				close_by.append(someone)
@@ -164,18 +156,23 @@ func _process(delta: float) -> void:
 			else:
 				far += 1
 			if someone.umbrella > 0.05:
-				_hold_umbrella(open_umbrellas, look + i * 3, someone.umbrella, place)
+				_hold_umbrella(open_umbrellas, look + i * 3, someone.umbrella, place, _drawings[look].mesh.get_meta("hand"))
 				open_umbrellas += 1
+			elif someone.pace == 0.0 and someone.doing == PHONE and distance < detail_distance * 2.0:
+				var hand: Vector3 = _drawings[look].mesh.get_meta("hand")
+				_phones.set_instance_transform(open_phones, place * Transform3D(Basis(Vector3.RIGHT, -0.75), hand + Vector3(-0.03, 0.05, 0.0)))
+				open_phones += 1
 		_drawings[look].visible_instance_count = close
 		_simple_drawings[look].visible_instance_count = far
 	_umbrellas.visible_instance_count = open_umbrellas
+	_phones.visible_instance_count = open_phones
 	_shades.visible_instance_count = everybody
 
 
-func _hold_umbrella(number: int, color_number: int, open: float, place: Transform3D) -> void:
-	_umbrellas.set_instance_transform(number, place * Transform3D(Basis(Vector3(0.75, 0, 0.55).normalized(), 0.32) * Basis.from_scale(Vector3(open, 1, open)), Vector3(0.19, 1.28, -0.34)))
+func _hold_umbrella(number: int, color_number: int, open: float, place: Transform3D, hand: Vector3) -> void:
+	_umbrellas.set_instance_transform(number, place * Transform3D(Basis(Vector3(0.75, 0, 0.55).normalized(), 0.32) * Basis.from_scale(Vector3(open, 1, open)), hand))
 	var color := JACKETS[(color_number * 7 + 3) % JACKETS.size()].srgb_to_linear()
-	_umbrellas.set_instance_color(number, Color(color.r, color.g, color.b, 0.0))
+	_umbrellas.set_instance_color(number, color)
 
 
 ## True if somebody is close enough to talk to. They stop and look at you.
@@ -215,7 +212,8 @@ func _appear(someone: Someone, here: Vector2, everywhere: bool) -> bool:
 			someone.next = choice.y - 1
 		someone.place = place
 		someone.pace = 0.0 if randf() < standing else randf_range(1.05, 1.6)
-		someone.side = randf_range(-1.0, 1.0)
+		someone.side = randf_range(0.1, 0.7) # Keep right. Not further aside: cars are parked there.
+		someone.doing = [IDLE, PHONE].pick_random()
 		_choose_size(someone)
 		someone.likes_rain = randf_range(0.2, 0.8) if randf() < umbrellas else 2.0
 		someone.yaw = randf() * TAU
@@ -224,8 +222,8 @@ func _appear(someone: Someone, here: Vector2, everywhere: bool) -> bool:
 
 
 func _choose_size(someone: Someone) -> void:
-	var tall := randf_range(0.9, 1.06)
-	var wide := tall * randf_range(0.92, 1.16)
+	var tall := randf_range(0.94, 1.05)
+	var wide := tall * randf_range(0.96, 1.07)
 	someone.size = Vector3(wide, tall, wide)
 
 
@@ -249,6 +247,7 @@ func _stand_at_post(someone: Someone, here: Vector2, everywhere: bool) -> bool:
 	someone.place = place
 	someone.yaw = city.posts[number][2]
 	someone.pace = 0.0
+	someone.doing = [IDLE, PHONE, TALK].pick_random()
 	someone.likes_rain = 2.0 # They stand under a roof.
 	_choose_size(someone)
 	return true
@@ -267,7 +266,7 @@ func _is_taken(place: Vector2) -> bool:
 	return false
 
 
-func _walk(someone: Someone, here: Vector2, distance: float, delta: float) -> void:
+func _walk(someone: Someone, here: Vector2, distance: float, delta: float, step_length: float) -> void:
 	if someone.pace > 0.0:
 		var goal := someone.path[someone.next]
 		if someone.place.distance_to(goal) < 0.8 + absf(someone.side):
@@ -280,7 +279,7 @@ func _walk(someone: Someone, here: Vector2, distance: float, delta: float) -> vo
 		forward = someone.place.direction_to(goal)
 		someone.place += forward * someone.pace * delta
 		someone.yaw = lerp_angle(someone.yaw, atan2(-forward.x, -forward.y), 1.0 - exp(-5.0 * delta))
-		someone.step = fmod(someone.step + someone.pace * 5.2 * delta, TAU)
+		someone.step = fmod(someone.step + someone.pace * delta / (step_length * someone.size.y), 1.0)
 	if someone.post >= 0: # Sellers go back to their stall when you are gone.
 		someone.place = someone.place.move_toward(_post_place(someone.post), delta * 0.8)
 		someone.yaw = lerp_angle(someone.yaw, city.posts[someone.post][2], minf(delta, 1.0))
@@ -301,10 +300,3 @@ func _keep_apart(someone: Someone, others: Array[Someone], delta: float) -> void
 		var in_front := from_shop.dot(out)
 		if absf(from_shop.dot(out.orthogonal())) < 3.4 and in_front > 0.0 and in_front < free_at_counter:
 			someone.place += out * (free_at_counter - in_front) * minf(3.0 * delta, 1.0)
-
-
-## The jacket colour. The see-through part (alpha) tells the shader to walk or stand.
-func _color(someone: Someone, look: int, number: int) -> Color:
-	var color := JACKETS[(number * 5 + look * 3) % JACKETS.size()].srgb_to_linear()
-	color.a = 1.0 if someone.pace > 0.0 else 0.0
-	return color

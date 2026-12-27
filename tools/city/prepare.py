@@ -112,7 +112,20 @@ for w in ways.values():
     roads.append(dict(p=p, w=wd, kind=kind, h=h, name=t.get('name',''), one=one, bridge=t.get('bridge')=='yes', big=big, t=t, nodes=w['nodes'], lanes=int(lanes) if (lanes or '').isdigit() else (1 if one else 2)))
 Y = dict(path=.008, kerb=.012, gutter=.015, clinker=.018, brick=.022, asphalt=.028, cycle=.034, mark=.042, rail=.046)
 
-def strip(p, half, y, kind, big=None, caps=True):
+KERB = [(0, 0), (.025, .045), (.135, .045), (.15, 0)]
+STREETS = {}                                 # Map square of 20 m -> pieces of street in it.
+for r in roads:
+    if r['kind'] not in ('asphalt','brick','cycle','clinker'): continue
+    for a, b in zip(r['p'], r['p'][1:]):
+        for c in {(int(q[0]//20)+x, int(q[1]//20)+z) for q in resample([a, b], 10) for x in (-1,0,1) for z in (-1,0,1)}: STREETS.setdefault(c, []).append((a, b, r['w']/2+.02, r))
+def on_other_street(q, road):
+    for a, b, half, r in STREETS.get((int(q[0]//20), int(q[1]//20)), ()):
+        if r is road or bool(r['big']) != bool(road['big']): continue
+        dx, dz = b[0]-a[0], b[1]-a[1]; u = max(0, min(1, ((q[0]-a[0])*dx+(q[1]-a[1])*dz)/(dx*dx+dz*dz or 1)))
+        if math.dist(q, (a[0]+dx*u, a[1]+dz*u)) < half: return True
+    return False
+def strip(p, half, y, kind, big=None, caps=True, road=None):
+    along = 0                          # A kerb knows how far along the street it is, and how far from its edge.
     n = len(p)
     if n < 2: return
     L, R = [], []
@@ -128,6 +141,20 @@ def strip(p, half, y, kind, big=None, caps=True):
         q = [L[i], L[i+1], R[i+1], R[i]]; mid = p[i]
         if not inside_map(mid, -30): continue
         hs = [hh(p[i]), hh(p[i+1]), hh(p[i+1]), hh(p[i])]
+        if kind == 'kerb':
+            long = math.dist(p[i], p[i+1]); n = max(1, math.ceil(long/.6)); mix = lambda v, m, d: (v[0]+(m[0]-v[0])*d, v[1]+(m[1]-v[1])*d)
+            for one, two in ((L[i], L[i+1]), (R[i], R[i+1])):
+                there = [not on_other_street(mix(mix(one, two, (k+.5)/n), mix(p[i], p[i+1], (k+.5)/n), .08/half), road) for k in range(n)]; k = 0
+                while k < n:                # Lay the stones piece by piece: not across the mouth of a side street.
+                    if not there[k]: k += 1; continue
+                    e = k
+                    while e < n and there[e]: e += 1
+                    a, b = k/n, e/n; k = e; A, B, C, D = mix(one, two, a), mix(one, two, b), mix(p[i], p[i+1], b), mix(p[i], p[i+1], a); ha, hb = hs[0]+(hs[1]-hs[0])*a, hs[0]+(hs[1]-hs[0])*b
+                    # Outer slope, top of the stone, side of the stone, gutter: (metres from the edge, height).
+                    for (d0, h0), (d1, h1) in zip(KERB, KERB[1:] + [(half, 0)]):
+                        q = [mix(A, D, d0/half), mix(B, C, d0/half), mix(B, C, d1/half), mix(A, D, d1/half)]
+                        add_poly(mesh(kind, *mid), [(q[0][0],ha+h0,q[0][1]),(q[1][0],hb+h0,q[1][1]),(q[2][0],hb+h1,q[2][1]),(q[3][0],ha+h1,q[3][1])], (0,1,0), [(along+long*a,d0),(along+long*b,d0),(along+long*b,d1),(along+long*a,d1)], (255,255,255,255), up_tri(q))
+            along += long; continue
         m = mesh(kind, *mid); add_poly(m, [(q[k][0], hs[k], q[k][1]) for k in range(4)], (0,1,0), [(0,0)]*4, (255,255,255,255), up_tri(q))
     if caps:
         for c, o in ((p[0], p[1]), (p[-1], p[-2])):
@@ -135,7 +162,7 @@ def strip(p, half, y, kind, big=None, caps=True):
             a0 = math.atan2(c[1]-o[1], c[0]-o[0]); q = [c] + [(c[0]+math.cos(a0-math.pi/2+math.pi*k/6)*half, c[1]+math.sin(a0-math.pi/2+math.pi*k/6)*half) for k in range(7)]
             tri = []
             for k in range(1,7): tri += up_tri([q[0],q[k],q[k+1]], (0,k,k+1))
-            add_poly(mesh(kind, *c), [(v[0], hh(c), v[1]) for v in q], (0,1,0), [(0,0)]*8, (255,255,255,255), tri)
+            add_poly(mesh(kind, *c), [(v[0], hh(c), v[1]) for v in q], (0,1,0), [(0,half)]+[(half*.5*k,0) for k in range(7)], (255,255,255,255), tri)
 def up_tri(q, names=None):
     """Triangles of a flat convex shape, ordered so that Godot shows them from above (clockwise)."""
     names = names or tuple(range(len(q))); t = []
@@ -168,7 +195,7 @@ def dashes(r, off, on, gap, half):
             else: k += 0.5
         s += l
 for r in roads:
-    if r['kind'] in ('asphalt','brick','cycle','clinker'): strip(r['p'], r['w']/2+0.17, Y['kerb'], 'kerb', r['big']); strip(r['p'], r['w']/2+0.045, Y['gutter'], 'gutter', r['big'])
+    if r['kind'] in ('asphalt','brick','cycle','clinker'): strip(r['p'], r['w']/2+0.26, Y['kerb'], 'kerb', r['big'], road=r)
     strip(r['p'], r['w']/2, Y[r['kind']], r['kind'], r['big'])
     if r['kind'] == 'asphalt' and r['h'] != 'service':
         if r['one']:
@@ -562,6 +589,10 @@ for (k,cx,cz),m in sorted(meshes.items()):
     head.append(dict(kind=k,x=ox,z=oz,at=len(blob),nv=len(m.v),ni=len(m.i)))
     for q in parts: blob += q.tobytes()
 open(OUT+'/meshes.bin','wb').write(blob)
+# No parked car or bicycle stands where people walk.
+steps = np.array([q for w in sidewalks for a,b in zip(w,w[1:]) for q in ((a[0]+(b[0]-a[0])*k/6,a[1]+(b[1]-a[1])*k/6) for k in range(6))])
+def in_the_way(c, long=2.4, wide=1.85): d = steps[(np.abs(steps-c[:2]) < 4).all(1)]-c[:2]; f = np.array((math.sin(c[2]),math.cos(c[2]))); return bool(((np.abs(d@f) < long) & (np.abs(d@(f[1],-f[0])) < wide)).any())
+cars = [c for c in cars if not in_the_way(c)]; blocked = {b[:3] for b in bikes if in_the_way(b, 1.2, .7)}; bikes = [b for b in bikes if b[:3] not in blocked]; hoops = [h for h in hoops if tuple(h[:3]) not in blocked]
 rr = lambda ps: [[round(c,2) for q in p for c in q] for p in ps]
 json.dump(dict(chunk=CHUNK,bounds=[MINX,MAXX,MINZ,MAXZ],meshes=head,water=rr(water),islands=rr(islands),grass=rr(grass),slabs=rr(slabs),piers=rr(piers),ships=rr(ships),decks=decks,
     trees=trees,lamps=lamps,cars=cars,bikes=bikes,sidewalks=rr(sidewalks),shops=shops,marks=marks,customers=customers,names=names,spots=spots,stops=stops,hoops=hoops,sheds=sheds,tracks=rr(tracks)), open(OUT+'/city.json','w',encoding='utf8'), ensure_ascii=False)

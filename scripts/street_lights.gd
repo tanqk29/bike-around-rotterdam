@@ -8,7 +8,9 @@ extends Node3D
 @export var city: City
 ## More = more lamps that really light up the street, but slower.
 @export_range(4, 40, 1) var how_many := 14
-@export_range(0.0, 20.0, 0.5) var brightness := 9.0
+## This many of them, the closest ones, make people and cars throw shadows. Costs speed.
+@export_range(0, 8, 1) var with_shadows := 3
+@export_range(0.0, 20.0, 0.5) var brightness := 5.5
 ## Lamps around a point this far in front of you get the real lights, in metres.
 @export_range(0.0, 40.0, 1.0) var look_ahead := 14.0
 
@@ -40,6 +42,10 @@ func _process(delta: float) -> void:
 	if _wait < 0.0:
 		_wait = 0.2
 		_choose_lamps()
+	var here := get_viewport().get_camera_3d().global_position
+	var order := range(how_many)
+	order.sort_custom(func(a: int, b: int) -> bool: return _lights[a].position.distance_squared_to(here) < _lights[b].position.distance_squared_to(here))
+	var shadowed := order.slice(0, with_shadows)
 	for i in how_many:
 		var light := _lights[i]
 		# A light that has to move fades out first, so you never see it jump.
@@ -47,6 +53,7 @@ func _process(delta: float) -> void:
 		var goal := brightness * weather.lamps if stays else 0.0
 		light.light_energy = move_toward(light.light_energy, goal, delta * brightness * 3.0)
 		light.visible = light.light_energy > 0.01
+		light.shadow_enabled = i in shadowed
 		if not stays and light.light_energy <= 0.01 and _lamps[i] != null:
 			var lamp: Array = _lamps[i]
 			light.position = Vector3(lamp[0], lamp[1], lamp[2])

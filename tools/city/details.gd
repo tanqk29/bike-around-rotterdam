@@ -23,10 +23,10 @@ func _trees() -> void:
 	var place := func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], 0, q[1]))
 	var white := func(_q) -> Color: return Color.WHITE
 	var s := Shape.new(); var earth := Color(0.075, 0.06, 0.045)
-	s.box(Vector3(0, 0.006, 0), Vector3(1.4, 0.012, 1.4), earth)
-	for side in [-0.7, 0.7]: s.box(Vector3(side, 0.02, 0), Vector3(0.05, 0.03, 1.45), IRON); s.box(Vector3(0, 0.02, side), Vector3(1.45, 0.03, 0.05), IRON)
+	s.box(Vector3(0, 0.02, 0), Vector3(1.4, 0.07, 1.4), earth)
+	for side in [-0.7, 0.7]: s.box(Vector3(side, 0.03, 0), Vector3(0.05, 0.065, 1.45), IRON); s.box(Vector3(0, 0.03, side), Vector3(1.45, 0.065, 0.05), IRON)
 	for i in 5: # Bars, with a hole in the middle for the trunk.
-		for side in [-1.0, 1.0]: s.box(Vector3(0.3 * side + (i - 2) * 0.09 * side + 0.13 * side, 0.02, 0), Vector3(0.045, 0.022, 1.4), IRON)
+		for side in [-1.0, 1.0]: s.box(Vector3(0.3 * side + (i - 2) * 0.09 * side + 0.13 * side, 0.052, 0), Vector3(0.045, 0.022, 1.4), IRON)
 	b._scatter("TreeGrates", s.done(), b.mats.paint, street, place, white, 55.0, false)
 	s = Shape.new(); var colors := [Color(0.55, 0.36, 0.1), Color(0.42, 0.24, 0.07), Color(0.6, 0.46, 0.16), Color(0.3, 0.2, 0.08)]
 	for i in 46:
@@ -57,7 +57,7 @@ func _cafe_lights() -> void:
 			s.tube(before, spot, 0.012, IRON, 3); before = spot
 			if i < steps: s.tube(spot + Vector3.DOWN * 0.14, spot, 0.045, Color(1.0, 0.72, 0.38, 0.5), 5, 0.02)
 		var middle := from.lerp(to, 0.5) + Vector3.DOWN * 1.0
-		b.lights.append([snappedf(middle.x, 0.1), snappedf(middle.y, 0.1), snappedf(middle.z, 0.1), 1.0, 0.62, 0.3, 11.0])
+		b.lights.append([snappedf(middle.x, 0.1), snappedf(middle.y, 0.1), snappedf(middle.z, 0.1), 1.0, 0.86, 0.68, 11.0])
 	b._add(b.city, "CafeLights", s.done(), b.mats.paint, false); print("cafe lights ", hung.size())
 
 

@@ -55,14 +55,17 @@ around. A private hobby project, not for sale.
 | `scripts/weather.gd`, `scripts/mood.gd` | The weather, and what one kind of weather consists of |
 | `weather/` | The two moods: all their colours and amounts |
 | `scripts/street_lights.gd` | The few real lights that hop to the lamps near you |
-| `scripts/crowd.gd` | People on the pavements: 16 looks, and what they wear |
-| `scripts/person.gd`, `scripts/rider.gd`, `scripts/body_shapes.gd` | Bodies that can take any pose |
+| `scripts/crowd.gd` | People on the pavements: 19 looks, and how they walk |
+| `scripts/person.gd`, `scripts/rider.gd` | Bodies that can take any pose |
+| `people/looks/` | The 21 realistic people. Made by `tools/people`, not by hand |
 | `scripts/city.gd` | Street names, brick streets, nearest road |
 | `scripts/hud.gd`, `scripts/round_map.gd`, `scripts/bar.gd`, `scripts/menu.gd` | The screen |
 | `scripts/sounds.gd`, `scripts/save_game.gd` | Sound, and remembering your progress |
 | `tools/city/squares.gd` | Markets, tram stops, bike racks, benches and quay lamps |
 | `tools/city/details.gd` | Tree grates, fallen leaves, café lights, street name signs, waste containers |
-| `tools/city/car.gd` | The three shapes of parked cars |
+| `tools/city/clutter.gd` | Bins, bags, boxes, flower pots, sign boards, litter, road signs, tram wires |
+| `tools/city/car.gd`, `tools/city/tree.gd`, `tools/city/parked_bike.gd` | The shapes of parked cars, trees and parked bikes |
+| `tools/city/rooms.gd` | Builds 48 small rooms and photographs them. You see those photos behind the windows |
 | `city/` | The finished city. Made by `tools/city`, not by hand |
 
 ## Things to try
@@ -78,6 +81,7 @@ around. A private hobby project, not for sale.
   of them sell or shop at a market, or wait for the tram.
 - **Café lights in more streets:** add a street name to `CAFE_STREETS` in `tools/city/details.gd`, and build the city again.
 - **More markets:** copy a line of `MARKETS` in `tools/city/squares.gd`, and build the city again.
+- **Another jacket for yourself:** in `scripts/person.gd`, change `look` to a folder name from `people/looks`.
 - **Where you look:** click **FirstPerson**, change **Look Down** or **Fov**.
 - **New lines or places:** open `scripts/lines.gd` or `scripts/finds.gd` and copy a line.
 
@@ -90,7 +94,20 @@ python tools/city/download.py tools/_work/data
 python tools/city/prepare.py tools/_work/data
 python tools/city/surfaces.py tools/_work/tex
 python tools/city/textures.py tools/_work/tex
+python tools/city/get_photos.py tools/_work/photos
+python tools/city/photos.py tools/_work/photos tools/_work/tex
+godot --path . --script tools/city/rooms.gd -- tools/_work/tex
 godot --path . --script tools/city/build_city.gd -- tools/_work/data/out tools/_work/tex tools/city
+```
+
+Keep this order: `photos.py` replaces painted surfaces by photos, and `rooms.gd` uses them.
+The two `get_` and `download` scripts are only needed once.
+
+The people are only needed again if you want other ones. This downloads about 1.4 GB:
+
+```
+python tools/people/get_people.py tools/_work/people3d
+godot --path . --script tools/people/build_people.gd -- tools/_work/people3d
 ```
 
 `tools/tests` has the automatic test rides. `tools/_work` can always be deleted.
@@ -99,5 +116,7 @@ godot --path . --script tools/city/build_city.gd -- tools/_work/data/out tools/_
 
 - Streets, trees and lamps: (c) OpenStreetMap contributors, ODbL.
 - Buildings: 3D BAG by TU Delft and 3DGI, CC BY 4.0, simplified.
+- People: Microsoft Rocketbox, (c) 2020 Microsoft, MIT licence (`people/LICENSE-rocketbox.md`).
+- Photos of bricks, concrete, pavement, asphalt, bark and the evening sky: Poly Haven, CC0.
 - Lines and place ideas: researched with Gemini. Idea from BikeNYC. The look is
   inspired by the game Stray.

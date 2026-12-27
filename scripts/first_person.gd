@@ -17,6 +17,8 @@ extends Camera3D
 
 ## Moves your eyes back a little, so your hands are in the picture. In metres.
 @export_range(0.0, 0.4, 0.01) var eyes_back := 0.17
+## Your eyes are in front of your neck, so looking sideways moves them over your shoulder. In metres.
+@export_range(0.0, 0.3, 0.01) var eyes_aside := 0.15
 
 ## Where you look, compared to straight ahead: x = sideways, y = up and down.
 var look := Vector2.ZERO
@@ -64,7 +66,7 @@ func _ride(delta: float) -> void:
 	var body := bike.leaning_part().get_global_transform_interpolated()
 	var heading := bike.get_global_transform_interpolated().basis.get_euler().y
 	var bent := clampf(-look.y / 0.7, 0.0, 1.0) * 0.24 # Your head comes forward when you look down.
-	global_position = body * (rider.eye_position() + Vector3(0, 0, eyes_back - bent))
+	global_position = body * (rider.eye_position() + Vector3(-sin(look.x) * eyes_aside, 0, eyes_back - bent))
 	basis = Basis(Vector3.UP, heading + look.x) \
 			* Basis(Vector3.RIGHT, clampf(look.y - deg_to_rad(look_down), -1.4, 1.3)) \
 			* Basis(Vector3.BACK, -bike.lean * lean_along * cos(look.x))

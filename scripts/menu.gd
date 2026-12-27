@@ -12,7 +12,7 @@ extends CanvasLayer
 @export var weather: Weather
 
 const CONTROLS := "W\tPedal, or walk\nS\tBrake, or walk back\nA D\tSteer, or choose an answer\nMouse\tLook around\nE\tGet off, get on, order, answer\nShift\tWalk faster\nB\tBell (people like it)\nV\tLook from behind the bike\nTab\tOther bike (when standing still)\nR\tBack to the road\nP\tTake a photo\nEsc\tMenu"
-const CREDITS := "Streets, trees and lamps: © OpenStreetMap contributors (ODbL)\nBuildings: 3D BAG by TU Delft and 3DGI (CC BY 4.0), simplified\nInspired by BikeNYC"
+const CREDITS := "Streets, trees and lamps: © OpenStreetMap contributors (ODbL)\nBuildings: 3D BAG by TU Delft and 3DGI (CC BY 4.0), simplified\nPeople: Microsoft Rocketbox (MIT)  ·  Photos of surfaces and sky: Poly Haven (CC0)\nInspired by BikeNYC"
 
 @onready var _pages: Control = $Pages
 @onready var _map: TextureRect = $Pages/Map/Picture
@@ -38,7 +38,7 @@ func _ready() -> void:
 	_connect_slider("Music", sounds.music_volume, func(v: float) -> void: sounds.music_volume = v; SaveGame.write("music_volume", v))
 	_connect_slider("Sound", sounds.effects_volume, func(v: float) -> void: sounds.effects_volume = v; SaveGame.write("effects_volume", v))
 	_connect_slider("Mouse", SaveGame.read("mouse_speed", eyes.mouse_speed), func(v: float) -> void: eyes.mouse_speed = v; SaveGame.write("mouse_speed", v))
-	_connect_slider("Sharpness", SaveGame.read("sharpness_3d", 0.57), func(v: float) -> void: get_viewport().scaling_3d_scale = v; SaveGame.write("sharpness_3d", v))
+	_connect_slider("Sharpness", SaveGame.read("sharpness_3d", 0.67), func(v: float) -> void: get_viewport().scaling_3d_scale = v; SaveGame.write("sharpness_3d", v))
 	$Pages/Settings/Weather/Choice.select(weather.choice)
 	$Pages/Settings/Weather/Choice.item_selected.connect(func(choice: int) -> void:
 		weather.choose(choice)

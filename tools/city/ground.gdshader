@@ -32,16 +32,16 @@ void fragment() {
 	vec3 shape = texture(picture_n, place / metres).rgb;
 	float low = texture(bumps, place / 41.0).r * 0.62 + texture(bumps, place / 11.0 + 0.3).r * 0.38;
 	float worn = texture(bumps, place / 83.0 + 0.6).r;
-	low += (texture(bumps, place / 3.1 + 0.7).r - 0.5) * 0.1; // Ragged edges.
-	// From dry to wet: damp stone, then a thin shiny film, then a puddle like a mirror.
-	float water = smoothstep(0.54, 0.31, low) * 1.25 * puddles * smoothstep(0.1, 0.75, wetness) - shape.b * 0.8;
+	low += (texture(bumps, place / 3.1 + 0.7).r - 0.5) * 0.05; // Ragged edges.
+	// From dry to wet: damp stone, then a thin shiny film around the puddles, then a puddle like a mirror.
+	float water = smoothstep(mix(0.37, 0.43, wetness * wetness), 0.27, low) * 1.5 * puddles * smoothstep(0.1, 0.7, wetness) - shape.b * 0.75;
 	float film = smoothstep(-0.55, 0.1, water);
-	float puddle = smoothstep(0.0, 0.34, water);
-	float wet = max(wetness * mix(0.62, 0.95, film), puddle);
-	ALBEDO = color * mix(0.82, 1.14, worn) * mix(1.0, 0.42, wet);
-	ROUGHNESS = mix(mix(0.95, mix(0.58, 0.24, film) + 0.12 * shape.b, wetness), 0.11, puddle); // Smoother than this, and lamps become white balls.
-	SPECULAR = mix(0.35, 0.55, wet);
-	vec2 push = (shape.xy * 2.0 - 1.0) * (1.0 - puddle) * mix(1.0, 0.75, wetness);
+	float puddle = smoothstep(0.0, 0.6, water);
+	float wet = max(wetness * mix(0.6, 0.95, film), puddle);
+	ALBEDO = color * mix(0.82, 1.14, worn) * mix(1.0, 0.42, wet) * mix(1.0, 0.72, film * wetness); // The rim of a puddle is the darkest part.
+	ROUGHNESS = mix(mix(0.95, mix(0.62, 0.34, film) + 0.12 * shape.b, wetness), 0.09, puddle); // Smoother than this, and lamps become white balls.
+	SPECULAR = mix(0.35, 0.45, wet);
+	vec2 push = (shape.xy * 2.0 - 1.0) * (1.0 - puddle) * mix(1.0, 0.55, wetness);
 	float distance_away = length(VERTEX);
 	if (rain > 0.01 && distance_away < 30.0) {
 		push += (rings(place * 3.1) + rings(place * 4.7 + 9.0)) * rain * mix(0.08, 0.3, puddle) * smoothstep(30.0, 8.0, distance_away);

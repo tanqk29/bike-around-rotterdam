@@ -35,7 +35,7 @@ background_mode = 2
 sky = SubResource("Sky")
 ambient_light_source = 3
 ambient_light_color = Color(0.7, 0.75, 0.76, 1)
-ambient_light_sky_contribution = 0.5
+ambient_light_sky_contribution = 0.75
 ambient_light_energy = 0.55
 tonemap_mode = 4
 tonemap_white = 6.0
@@ -44,7 +44,13 @@ glow_intensity = 0.6
 glow_bloom = 0.04
 glow_hdr_threshold = 1.0
 ssr_enabled = true
-ssr_max_steps = 32
+ssao_enabled = true
+ssao_radius = 1.2
+ssao_intensity = 3.0
+ssao_power = 1.6
+ssao_light_affect = 0.25
+ssil_enabled = true
+ssr_max_steps = 56
 ssr_fade_in = 0.1
 ssr_fade_out = 1.5
 volumetric_fog_albedo = Color(0.8, 0.8, 0.9, 1)
@@ -86,7 +92,7 @@ billboard_mode = 2
 specular_mode = 2
 backlight_enabled = true
 backlight = Color(0.9, 0.9, 0.9, 1)
-albedo_color = Color(0.8, 0.86, 1, 0.3)
+albedo_color = Color(0.8, 0.86, 1, 0.2)
 albedo_texture = SubResource("SoftDrop")
 distance_fade_mode = 1
 distance_fade_min_distance = 0.8
@@ -94,7 +100,7 @@ distance_fade_max_distance = 4.0
 
 [sub_resource type="QuadMesh" id="RainStreak"]
 material = SubResource("RainDrop")
-size = Vector2(0.026, 0.42)
+size = Vector2(0.011, 0.36)
 
 [sub_resource type="SphereShape3D" id="CameraBall"]
 radius = 0.2
@@ -171,10 +177,12 @@ light_color = Color(1, 0.62, 0.34, 1)
 light_energy = 2.4
 light_angular_distance = 0.0
 shadow_enabled = true
-directional_shadow_mode = 1
-directional_shadow_split_1 = 0.22
+directional_shadow_mode = 2
+directional_shadow_split_1 = 0.08
+directional_shadow_split_2 = 0.22
+directional_shadow_split_3 = 0.5
 directional_shadow_blend_splits = false
-directional_shadow_max_distance = 85.0
+directional_shadow_max_distance = 140.0
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")
@@ -247,12 +255,12 @@ modulate = Color(1, 0.76, 0.25, 0.6)
 
 [node name="Headlight" type="SpotLight3D" parent="Speedometer"]
 transform = Transform3D(1, 0, 0, 0, 0.898794, -0.438371, 0, 0.438371, 0.898794, 0, -0.2, -0.62)
-light_color = Color(1, 0.84, 0.62, 1)
+light_color = Color(1, 0.93, 0.83, 1)
 light_energy = 0.0
 light_volumetric_fog_energy = 0.4
 light_specular = 0.0
 spot_range = 32.0
-spot_attenuation = 1.0
+spot_attenuation = 0.4
 spot_angle = 30.0
 spot_angle_attenuation = 1.4
 
@@ -335,19 +343,15 @@ kapsalon_scene = ExtResource("kapsalon")
 
 [node name="Customer" type="Node3D" parent="Delivery"]
 script = ExtResource("person")
-jacket_color = Color(0.36, 0.14, 0.12, 1)
+look = "Female_Adult_14"
 
 [node name="ShopOwner" type="Node3D" parent="Delivery"]
 script = ExtResource("person")
-jacket_color = Color(0.82, 0.8, 0.74, 1)
-skin_color = Color(0.72, 0.52, 0.4, 1)
+look = "Chef_Female_01"
 
 [node name="ShadyPerson" type="Node3D" parent="Delivery"]
 script = ExtResource("person")
-jacket_color = Color(0.1, 0.1, 0.11, 1)
-trousers_color = Color(0.13, 0.13, 0.15, 1)
-head_style = 4
-outfit = 2
+look = "Male_Adult_18"
 
 [node name="Ring" type="Node3D" parent="Delivery"]
 visible = false

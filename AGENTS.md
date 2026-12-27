@@ -5,9 +5,9 @@
   short, and prefer simple solutions over clever ones.
 - Private hobby project, not for sale. The mood is **chill**: no harsh timers, no
   game over, falls are rare and quickly over.
-- Target hardware: GTX 1650 (4 GB VRAM), 8 GB RAM. Goal: 60 FPS on a 1440p
-  screen. The 3D picture is drawn smaller (57%) and sharpened with FSR. Measure with
-  `tools/tests/perf.gd` after every change to the look.
+- Target hardware: GTX 1650 (4 GB VRAM), 8 GB RAM. Goal: never under 30 FPS on a
+  1440p screen, and about 45 on average (measured: 36 to 64). The 3D picture is drawn smaller (67%) and
+  sharpened with FSR. Measure with `tools/tests/perf.gd` after every change to the look.
 - Only one AI edits this project at a time: Claude writes code, Gemini explains
   and researches. Gemini saves its results in `tools/gemini` and changes nothing else.
 - 1 unit = 1 metre. Forward is -Z. Put values worth tuning in `@export` variables.
@@ -28,6 +28,13 @@
   group, so many small groups cost memory and few big ones make things vanish close by.
 - `night`, `rain` and `wetness` are global shader numbers (0 to 1) that all materials use.
 - Riding around freely is the main thing. Kapsalon delivery is always optional.
+- Look and feel to aim for: photorealism like a modern Tony Hawk's Pro Skater. Prefer real photos and real models
+  over painted ones, but ask the owner before downloading: name, source, licence and size.
+- People are in `people/looks`, made by `tools/people/build_people.gd` from Microsoft Rocketbox. The crowd moves with a
+  picture of bone positions (`people/human.gdshaderinc`); a `Person` has a real skeleton. Never edit them by hand.
+- Behind windows you see photos of 3D rooms (`tools/city/rooms.gd`), placed by `room()` in `wall.gdshader`.
+- In first person the collar is pulled shut (`Person.close_collar`). Cutting it off leaves holes in the shoulder.
+- Nothing parked may stand on a walking route: `in_the_way` in `prepare.py` removes it.
 - Physics layers: 1 = world, 2 = bike, 3 = ragdoll.
 
 ## Current milestone: 3, Rotterdam in first person
@@ -37,5 +44,5 @@ kapsalon, places to find, people on the pavements, sound, weather.
 
 Not yet, until the owner asks: driving traffic, theft at customers' doors.
 
-Credits that must stay in the menu: OpenStreetMap contributors (ODbL) and 3D BAG by
-TU Delft and 3DGI (CC BY 4.0).
+Credits that must stay in the menu: OpenStreetMap contributors (ODbL), 3D BAG by
+TU Delft and 3DGI (CC BY 4.0), and Microsoft Rocketbox (MIT). Poly Haven (CC0) is there as a thank you.

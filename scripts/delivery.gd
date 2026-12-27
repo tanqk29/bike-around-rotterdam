@@ -42,7 +42,7 @@ var _locked_at_shop := false
 var _shop: Node3D
 var _shops: Array[Node3D] = []
 var _time := 0.0
-var _arms: MeshInstance3D ## Your arms, while you carry food.
+var _arms: Person ## Your own body, while you carry food.
 
 @onready var _customer: Person = $Customer
 @onready var _owner: Person = $ShopOwner
@@ -69,7 +69,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_time += delta
 	if _arms == null:
-		_arms = rider.add_carrying_arms(_hand)
+		_arms = rider.add_carrying_body(eyes, _hand.position)
 	_arms.visible = food != null and food.get_parent() == _hand
 	_look_for_shops()
 	_animate_people()
@@ -120,6 +120,7 @@ func _order() -> void:
 	food.start_carrying(bike)
 	food.hold_at(_hand)
 	_locked_at_shop = parking.is_locked
+	_customer.change_look(Crowd.LOOKS.pick_random())
 	_customer.global_position = target
 	_customer.look_at(target + (target - _wall), Vector3.UP)
 	_customer.reset_physics_interpolation()
@@ -197,8 +198,8 @@ func _animate_people() -> void:
 		_owner.global_transform = _shop.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0.3, 0.12, 0.36))
 		_shady.global_transform = _shop.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.55), Vector3(8.6, 0, 1.3))
 		var breath := sin(_time * 1.6) * 0.006
-		_owner.pose(Vector3(0, 0.94, 0), Vector3(0, 1.46 + breath, 0), Vector3(-0.3, 1.04, -0.24), Vector3(0.3, 1.04, -0.24), Vector3(-0.11, 0.09, 0), Vector3(0.11, 0.09, 0))
-		_shady.pose(Vector3(0, 0.92, 0.03), Vector3(sin(_time * 0.7) * 0.02, 1.43 + breath, -0.03), Vector3(-0.2, 0.95, -0.12), Vector3(0.2, 0.95, -0.12), Vector3(-0.12, 0.09, 0), Vector3(0.13, 0.09, -0.08))
+		_owner.stand(breath, Vector3(-0.3, 1.04, -0.24), Vector3(0.3, 1.04, -0.24))
+		_shady.stand(breath, Vector3(-0.2, 0.92, -0.12), Vector3(0.2, 0.92, -0.12))
 	if food:
 		var swing := sin(_time * 7.0) * 0.13
-		_customer.pose(Vector3(0, 0.94, 0), Vector3(0, 1.46, 0), Vector3(-0.26, 0.86, -0.05), Vector3(0.36 + swing, 1.86, -0.12), Vector3(-0.11, 0.09, 0), Vector3(0.11, 0.09, 0))
+		_customer.stand(0.0, Vector3(-0.27, 0.86, -0.05), Vector3(0.4 + swing, 1.8, -0.14)) # Waving.

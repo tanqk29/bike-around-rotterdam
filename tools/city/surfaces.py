@@ -81,8 +81,10 @@ b = grain(1.3)*.5+grain(2.6)*.5; f = fractal(8); save('grass', paint((58, 72, 34
 s = grain(1.3); f = fractal(5); save('path', paint((128, 116, 96))*(.6+.5*f+s*.1)[..., None], .5+s*.1+(f-.5)*.2, 2.6)
 masonry('quay', (104, 96, 88), .4, (56, 54, 48), N/4, N/8, 9, 7, .5, .6)
 f = fractal(4); s = grain(1.4); save('roof_flat', paint((96, 94, 90))*(.6+.55*f+s*.07)[..., None], .5+s*.09, 4, 512)
-ry = (Y % 64)/64; rx = np.sin(X/N*2*np.pi*20)*.5+.5; r = R.random((16, 20, 1))[(Y//64).astype(int), (X/N*20).astype(int)]; f = fractal(5)
-save('roof_tiles', paint((128, 66, 44))*(.75+.4*r)*(.65+.5*f)[..., None], np.clip(rx*.5+ry*.45, 0, 1), 6, 512)
+# Roof tiles: round pans in rows. Every row throws a small shadow on the row below it.
+ry = (Y % 64)/64; rx = (X/N*20) % 1; pan = np.sin(rx*np.pi)**.6; r = R.random((16, 20, 1))[(Y//64).astype(int), (X/N*20).astype(int)]; f = fractal(5); s = grain(1.2)
+lip = smooth(ry, .8, .93)*(1-smooth(ry, .97, 1.)); gap = 1-smooth(ry, 0, .13)
+save('roof_tiles', paint((122, 62, 42))*(.86+.24*r)*((.62+.42*f+s*.05)*(.62+.42*pan)*(1+.22*lip)*(1-.62*gap))[..., None], np.clip(pan*.45+ry*.45, 0, 1), 6, 1024)
 b = fractal(6, 5); save('bumps', np.dstack([b, b, b])*255, b*0+.5, 0, 512)
 # A manhole cover: an iron disc with a ring and a pattern of little blocks.
 far = np.hypot(X-N/2+.5, Y-N/2+.5)/(N/2); inside = 1-smooth(far, .97, .985); u, v = X/N*22, Y/N*22; odd = (np.floor(u)+np.floor(v)) % 2

@@ -1,14 +1,18 @@
 shader_type spatial;
-// Bark: long dark grooves that run up the trunk, and some green on the wet side.
+// Bark: a photo that runs up the trunk, with some green on the wet side.
 global uniform float wetness;
+uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D picture_n : filter_linear_mipmap, repeat_enable; // Slopes, and height in blue.
 uniform sampler2D bumps : filter_linear_mipmap, repeat_enable;
 
 void fragment() {
-	float groove = texture(bumps, UV * vec2(9.0, 1.6)).r * 0.6 + texture(bumps, UV * vec2(21.0, 5.0)).r * 0.4;
-	float moss = smoothstep(0.5, 0.75, texture(bumps, UV * 1.3 + 0.4).r) * 0.5;
-	vec3 color = mix(vec3(0.03, 0.023, 0.018), vec3(0.17, 0.135, 0.105), smoothstep(0.3, 0.66, groove));
-	ALBEDO = mix(color, vec3(0.06, 0.08, 0.025), moss) * mix(1.0, 0.6, wetness);
+	vec2 at = UV * vec2(2.0, 1.0);
+	vec3 shape = texture(picture_n, at).rgb;
+	float moss = smoothstep(0.52, 0.8, texture(bumps, UV * 1.3 + 0.4).r) * 0.4;
+	vec3 color = texture(picture, at).rgb * mix(0.55, 1.1, shape.b);
+	ALBEDO = mix(color, color * vec3(0.75, 1.0, 0.4), moss) * mix(1.0, 0.6, wetness);
 	ROUGHNESS = mix(0.95, 0.6, wetness);
-	NORMAL = normalize(NORMAL + dFdx(groove) * normalize(dFdx(VERTEX)) * -6.0 + dFdy(groove) * normalize(dFdy(VERTEX)) * -6.0);
 	SPECULAR = 0.3;
+	vec2 push = shape.xy * 2.0 - 1.0;
+	NORMAL = normalize(NORMAL + normalize(dFdx(VERTEX)) * sign(dFdx(UV.x)) * push.x + normalize(dFdy(VERTEX)) * push.y * 0.6);
 }
