@@ -18,6 +18,8 @@ class Spot:
 var shops: Array = []
 var customers: Array = []
 var sidewalks: Array[PackedVector2Array] = []
+## Where people stand still, like market sellers: x, z, and which way they look.
+var posts: Array = []
 ## Every street lamp and neon sign: x, y, z, red, green, blue, reach.
 var lights: Array = []
 ## West, east, north and south edge, in metres.
@@ -34,6 +36,7 @@ func _ready() -> void:
 	customers = info.customers
 	bounds = info.bounds
 	lights = info.lights
+	posts = info.posts
 	for s: Array in info.spots:
 		var spot := Spot.new()
 		spot.position = Vector3(s[0], s[1], s[2])

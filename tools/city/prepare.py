@@ -410,7 +410,7 @@ for x,z,t in nodes.values():
     if t.get('highway') == 'street_lamp' and inside_map((x,z)) and at(x,z) not in (HOUSE,WATER,ROAD): add_lamp(x,z)
 lg = {}
 for l in lamps: lg.setdefault((int(l[0]//25),int(l[2]//25)),[]).append(l)
-cars, bikes, sidewalks = [], [], []
+cars, bikes, sidewalks, hoops, sheds = [], [], [], [], []
 taken = {}
 def free(x,z,r):
     k = (int(x//5),int(z//5)); return not any(math.dist((x,z),q) < r for a in (-1,0,1) for b in (-1,0,1) for q in taken.get((k[0]+a,k[1]+b),[]))
@@ -447,10 +447,12 @@ for r in roads:
         if len(run) > 7 and all(at(*q) not in (HOUSE,WATER) and inside_map(q,5) for q in run): sidewalks.append(run)
 for x,z,t in nodes.values():
     if t.get('amenity') == 'bicycle_parking' and inside_map((x,z),5):
-        D,r,q = nearest_road(x,z,reach=30); u = q[1] if r else (1,0)
+        D,r,q = nearest_road(x,z,reach=30); u = q[1] if r else (1,0); before = len(bikes)
         for k in range(-4,5):
             c = (x+u[0]*k*.62, z+u[1]*k*.62)
             if rng.random() < .8 and clear(*c,.5,(LAND,GRASS)) and free(*c,.5): bikes.append((round(c[0],2),round(c[1],2),round(math.atan2(-u[1],u[0])+rng.uniform(-.1,.1)+math.pi/2*0,3),rng.randrange(6))); take(*c)
+        if t.get('bicycle_parking') == 'shed': del bikes[before:]; sheds.append((round(x,2),round(z,2),round(math.atan2(u[0],u[1]),3)))
+        else: hoops += [b[:3] for b in bikes[before:]]
 for x,z,nx,nz,wl,h in walls:
     if rng.random() < .16:
         for k in range(rng.randint(1,4)):
@@ -517,6 +519,19 @@ for r in roads:
         c = offset_point(a,a,b,off)
         spots.append((round(c[0],1),round(bridge_h(big,*a) if big else 0,2),round(c[1],1),round(math.atan2(-(b[0]-a[0]),-(b[1]-a[1])),2),ni,1 if r['kind'] in ('cycle','brick','clinker') or r['h'] in ('residential','tertiary','secondary') else 0))
 
+# ---------------------------------------------------------------- tram stops, at the real platforms
+stops = []; tracks = [pts(w) for w in ways.values() if w.get('tags',{}).get('railway') == 'tram' and w['tags'].get('tunnel') != 'yes']
+def on_line(p, a, b):
+    dx,dz = b[0]-a[0],b[1]-a[1]; u = max(0,min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz or 1))); return (a[0]+dx*u,a[1]+dz*u)
+for w in ways.values():
+    t = w.get('tags', {})
+    if t.get('railway') != 'platform' or t.get('layer') == '-2': continue
+    p = np.array(pts(w)); m = p.mean(0); u = np.linalg.svd(p-m)[2][0]; far = (p-m)@u; m = m+u*(far.max()+far.min())/2; long = far.max()-far.min()
+    if long < 20 or not inside_map(m,15): continue
+    q = min((on_line(m,a,b) for k in tracks for a,b in zip(k,k[1:])), key=lambda q: math.dist(q,m)); n = np.array([-u[1],u[0]]); n = n if (m-q)@n > 0 else -n
+    m = np.array(q)+n*((m-np.array(q))@n) if math.dist(q,m) < 4 else m; road = nearest_road(*m, names=True)[1]
+    stops.append(dict(name=t.get('name') or (road['name'] if road else 'Rotterdam'),x=round(float(m[0]),2),z=round(float(m[1]),2),nx=round(float(n[0]),4),nz=round(float(n[1]),4),long=round(float(long),1)))
+
 # ---------------------------------------------------------------- landmarks that build_city.gd models by hand
 marks = {}
 for w in ways.values():
@@ -549,6 +564,6 @@ for (k,cx,cz),m in sorted(meshes.items()):
 open(OUT+'/meshes.bin','wb').write(blob)
 rr = lambda ps: [[round(c,2) for q in p for c in q] for p in ps]
 json.dump(dict(chunk=CHUNK,bounds=[MINX,MAXX,MINZ,MAXZ],meshes=head,water=rr(water),islands=rr(islands),grass=rr(grass),slabs=rr(slabs),piers=rr(piers),ships=rr(ships),decks=decks,
-    trees=trees,lamps=lamps,cars=cars,bikes=bikes,sidewalks=rr(sidewalks),shops=shops,marks=marks,customers=customers,names=names,spots=spots), open(OUT+'/city.json','w',encoding='utf8'), ensure_ascii=False)
+    trees=trees,lamps=lamps,cars=cars,bikes=bikes,sidewalks=rr(sidewalks),shops=shops,marks=marks,customers=customers,names=names,spots=spots,stops=stops,hoops=hoops,sheds=sheds,tracks=rr(tracks)), open(OUT+'/city.json','w',encoding='utf8'), ensure_ascii=False)
 print(dict(verts=sum(h['nv'] for h in head),tris=sum(h['ni'] for h in head)//3,meshes=len(head),mb=len(blob)//2**20,roads=len(roads),water=len(water),isl=len(islands),grass=len(grass),slabs=len(slabs),ships=len(ships),trees=len(trees),lamps=len(lamps),cars=len(cars),bikes=len(bikes),walks=len(sidewalks),spots=len(spots),names=len(names),cust=len(customers)))
 print(shops); print([c['street'] for c in customers][:20]); print(skipped[:20]); print(sorted(info,key=lambda i:-i[2])[:16])

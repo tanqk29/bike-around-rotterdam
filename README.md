@@ -60,6 +60,7 @@ around. A private hobby project, not for sale.
 | `scripts/city.gd` | Street names, brick streets, nearest road |
 | `scripts/hud.gd`, `scripts/round_map.gd`, `scripts/bar.gd`, `scripts/menu.gd` | The screen |
 | `scripts/sounds.gd`, `scripts/save_game.gd` | Sound, and remembering your progress |
+| `tools/city/squares.gd` | Markets, tram stops, bike racks, benches and quay lamps |
 | `city/` | The finished city. Made by `tools/city`, not by hand |
 
 ## Things to try
@@ -71,7 +72,9 @@ around. A private hobby project, not for sale.
 - **More or less falling:** open `bike.tscn`, click **Bike**, change **Balance Help**.
 - **Theft:** in `main.tscn`, click **Parking**. All chances and costs are there.
 - **Pay and tips:** in `main.tscn`, click **Delivery**.
-- **Busier streets:** click **Crowd**, change **People Per Look**.
+- **Busier streets:** click **Crowd**, change **People Per Look**. **At Posts** is how many
+  of them sell or shop at a market, or wait for the tram.
+- **More markets:** copy a line of `MARKETS` in `tools/city/squares.gd`, and build the city again.
 - **Where you look:** click **FirstPerson**, change **Look Down** or **Fov**.
 - **New lines or places:** open `scripts/lines.gd` or `scripts/finds.gd` and copy a line.
 

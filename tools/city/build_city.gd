@@ -2,6 +2,8 @@ extends SceneTree
 ## Step 3 of building the city: makes the Godot scene from the shapes and textures.
 ## godot --headless --path <project> --script build_city.gd -- <data>/out <textures> <this folder>
 
+const Shape := preload("shape.gd")
+const Squares := preload("squares.gd")
 const HIDE_AT := {mark = 260.0, kerb = 260.0, path = 500.0, rail = 260.0} # metres
 const PAINTS := [Color(0.5, 0.12, 0.1), Color(0.75, 0.75, 0.72), Color(0.2, 0.24, 0.33), Color(0.16, 0.17, 0.17), Color(0.48, 0.5, 0.5), Color(0.27, 0.34, 0.28), Color(0.6, 0.55, 0.43), Color(0.33, 0.42, 0.5)] # Colours of parked cars.
 const NEON := {pink = Color(1.0, 0.2, 0.45), blue = Color(0.15, 0.7, 1.0), amber = Color(1.0, 0.6, 0.18), violet = Color(0.6, 0.3, 1.0), green = Color(0.25, 1.0, 0.55), cream = Color(1.0, 0.82, 0.55)}
@@ -11,6 +13,8 @@ var bottoms := [] # The foot of every wall: from, to, outward.
 var data: Dictionary
 var surface: Image
 var walks := {}
+var near := {} # Map square of 8 m -> what stands there. See _know().
+var posts := [] # Where people stand still: x, z, and which way they look.
 var src: String
 var tex: String
 var here: String
@@ -38,7 +42,7 @@ func _initialize() -> void:
 	print("save ", ResourceSaver.save(p, "res://city/city.scn", ResourceSaver.FLAG_COMPRESS))
 	var info := {}
 	for k in ["bounds", "shops", "customers", "sidewalks", "names", "spots", "chunk"]: info[k] = data[k]
-	info.lights = lights
+	info.lights = lights; info.posts = posts
 	info.bridges = data.decks.values().map(func(e: Dictionary) -> Dictionary: return {a = e.a, b = e.b, h = e.h})
 	var f := FileAccess.open("res://city/info.json", FileAccess.WRITE); f.store_string(JSON.stringify(info)); f.close()
 	for n in ["surface", "map"]: DirAccess.copy_absolute(src + "/" + n + ".png", "res://city/" + n + ".png")
@@ -48,21 +52,25 @@ func _own(n: Node) -> void:
 	for c in n.get_children(): c.owner = city; _own(c)
 
 # ------------------------------------------------------------------ materials
+## True if this was already made from the newest picture: that saves a lot of waiting.
+func _is_made(path: String, from: String) -> bool: return FileAccess.file_exists(path) and FileAccess.get_modified_time(path) > FileAccess.get_modified_time(from)
 func _picture(n: String, scissor := false) -> Texture2D:
+	var path := "res://city/textures/" + n + ".res"
+	if _is_made(path, tex + "/" + n + ".png"): return load(path)
 	var im := Image.load_from_file(tex + "/" + n + ".png")
 	im.generate_mipmaps()
 	im.compress(Image.COMPRESS_BPTC if n.ends_with("_n") else Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC if n.ends_with("_n") else Image.COMPRESS_SOURCE_SRGB)
-	var path := "res://city/textures/" + n + ".res"
 	ResourceSaver.save(ImageTexture.create_from_image(im), path, ResourceSaver.FLAG_COMPRESS); return load(path)
 ## Several pictures of the same size as one: the shader can pick any of them.
 func _pictures(n: String, names: Array, ending: String) -> Texture2DArray:
-	var layers: Array[Image] = []
+	var layers: Array[Image] = []; var path := "res://city/textures/" + n + ".res"
+	if names.all(func(k) -> bool: return _is_made(path, tex + "/" + k + ending + ".png")): return load(path)
 	for k in names:
 		var im := Image.load_from_file(tex + "/" + k + ending + ".png"); im.convert(Image.FORMAT_RGBA8); im.generate_mipmaps()
 		if ending: im.compress_from_channels(Image.COMPRESS_BPTC, Image.USED_CHANNELS_RGB)
 		else: im.compress_from_channels(Image.COMPRESS_S3TC, Image.USED_CHANNELS_RGBA)
 		layers.append(im)
-	var arr := Texture2DArray.new(); arr.create_from_images(layers); var path := "res://city/textures/" + n + ".res"; ResourceSaver.save(arr, path, ResourceSaver.FLAG_COMPRESS); return load(path)
+	var arr := Texture2DArray.new(); arr.create_from_images(layers); ResourceSaver.save(arr, path, ResourceSaver.FLAG_COMPRESS); return load(path)
 func _shader_mat(n: String, sh: String, p: Dictionary) -> ShaderMaterial:
 	DirAccess.copy_absolute(here + "/" + sh + ".gdshader", "res://city/" + sh + ".gdshader")
 	var m := ShaderMaterial.new(); m.shader = load("res://city/" + sh + ".gdshader")
@@ -85,7 +93,7 @@ func _make_materials() -> void:
 	_shader_mat("sky", "sky", {clouds = _picture("clouds")})
 	for k in ["concrete", "quay"]:
 		var m := StandardMaterial3D.new(); m.albedo_texture = _picture("w_concrete" if k == "concrete" else k); m.normal_enabled = false; m.vertex_color_use_as_albedo = true; m.roughness = 0.9; m.metallic_specular = 0.2; _keep(k, m)
-	_plain("rail", Color(0.42, 0.42, 0.41), 0.25, 0.7); _shader_mat("paint", "paint", {}); _shader_mat("pool", "pool", {}); _plain("steel", Color(0.72, 0.77, 0.79), 0.6)
+	_plain("rail", Color(0.42, 0.42, 0.41), 0.25, 0.7); _shader_mat("paint", "paint", {}); _shader_mat("pool", "pool", {}); _shader_mat("low_pool", "pool", {always = true}); _plain("steel", Color(0.72, 0.77, 0.79), 0.6)
 	var g := StandardMaterial3D.new(); g.albedo_color = Color(1, 0.86, 0.55); g.emission_enabled = true; g.emission = Color(1, 0.75, 0.38); g.emission_energy_multiplier = 0.75; _keep("glow", g)
 	var kit := StandardMaterial3D.new(); kit.albedo_color = Color(0.1, 0.1, 0.1); kit.emission_enabled = true; kit.emission_texture = _picture("kapsalon"); kit.emission = Color.BLACK; kit.emission_operator = BaseMaterial3D.EMISSION_OP_ADD; kit.emission_energy_multiplier = 0.95; _keep("kitchen", kit)
 	for k in NEON: _shader_mat("neon_" + k, "neon", {color = NEON[k]})
@@ -239,33 +247,6 @@ func _sides(p: PackedVector2Array, top: float, low: float, _k: Vector2i, mat: St
 			for m in order: _strips[key][0].append(q[m]); _strips[key][1].append(n); _strips[key][2].append(uv[m]); _strips[key][3].append(Color.WHITE)
 
 # ------------------------------------------------------------------ trees, lamps, cars, bikes, ships
-class Shape:
-	## Collects simple coloured blocks into one mesh.
-	var st := SurfaceTool.new()
-	var base := Transform3D.IDENTITY
-	func _init() -> void: st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
-	func tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-		for q: Vector3 in [a, b, c]: st.set_color(col); st.set_uv(Vector2(q.x + q.z, -q.y) / 4.0); st.add_vertex(base * q)
-	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void: tri(a, b, c, col); tri(a, c, d, col)
-	func hull(low: Array, high: Array, col: Color, caps := true) -> void:
-		## Joins two rings of points, given clockwise seen from above.
-		var n := low.size()
-		for i in n: var j := (i + 1) % n; quad(high[i], high[j], low[j], low[i], col)
-		if caps:
-			for i in range(1, n - 1): tri(high[0], high[i + 1], high[i], col); tri(low[0], low[i], low[i + 1], col)
-	func box(at: Vector3, s: Vector3, col: Color, top := 1.0) -> void:
-		var h := s / 2; var l := []; var t := []
-		for q in [[-1, -1], [-1, 1], [1, 1], [1, -1]]: l.append(at + Vector3(q[0] * h.x, -h.y, q[1] * h.z)); t.append(at + Vector3(q[0] * h.x * top, h.y, q[1] * h.z * top))
-		hull(l, t, col)
-	func tube(a: Vector3, b: Vector3, r: float, col: Color, sides := 4, r2 := -1.0) -> void:
-		var y := (b - a).normalized(); var x := y.cross(Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.UP).normalized(); var z := x.cross(y); var l := []; var t := []
-		for i in sides: var an := -TAU * i / sides; var d := x * cos(an) + z * sin(an); l.append(a + d * r); t.append(b + d * (r2 if r2 >= 0.0 else r))
-		hull(l, t, col, sides > 3)
-	func wheel(at: Vector3, r: float, thick: float, col: Color, sides := 10) -> void:
-		for i in sides:
-			var p := at + Vector3(0, cos(TAU * i / sides), sin(TAU * i / sides)) * r; var q := at + Vector3(0, cos(TAU * (i + 1) / sides), sin(TAU * (i + 1) / sides)) * r
-			tube(p, q, thick, col, 3)
-	func done() -> ArrayMesh: st.generate_normals(); return st.commit()
 func _scatter(n: String, mesh: Mesh, mat: Material, list: Array, place: Callable, tint: Callable, hide: float, shadow := true) -> void:
 	var by := {}
 	for q in list:
@@ -282,6 +263,7 @@ func _things() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
 	for q in data.shops: # No tree in front of our own shops.
 		data.trees = data.trees.filter(func(t) -> bool: var d := Vector2(t[0] - q.x, t[1] - q.z); var out := d.dot(Vector2(q.nx, q.nz)); return out < -1.0 or out > 12.0 or absf(d.dot(Vector2(q.nz, -q.nx))) > 6.5)
+	_more_lamps(); Squares.new().build(self) # First, because it also adds trees, lamps, bikes and walks.
 	# Trees: a trunk, and pictures of leaves standing through each other.
 	var s := Shape.new(); s.tube(Vector3(0, -0.1, 0), Vector3(0, 3.4, 0), 0.17, Color(0.24, 0.2, 0.17), 7, 0.1); s.tube(Vector3(0, 2.7, 0), Vector3(0.9, 4.4, 0.3), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04); s.tube(Vector3(0, 2.9, 0), Vector3(-0.7, 4.6, -0.5), 0.08, Color(0.28, 0.23, 0.19), 3, 0.04)
 	var trunk := s.done(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -295,8 +277,7 @@ func _things() -> void:
 	_scatter("Trunks", trunk, mats.paint, data.trees, tp, func(_q) -> Color: return Color.WHITE, 220.0)
 	_scatter("Leaves", crown, mats.leaves, data.trees, tp, func(q) -> Color: var f := fposmod(q[0] * 7.3 + q[1] * 3.1, 1.0); return Color(0.85 + f * 0.4, 0.85 + f * 0.15, 0.8), 520.0)
 	for q in data.trees: _hit_box(Transform3D(Basis.IDENTITY, Vector3(q[0], 1, q[1])), Vector3(0.24, 2, 0.24))
-	# Street lamps. The map only knows some of them, so empty pavements and bridges get extra ones.
-	_more_lamps()
+	# Street lamps.
 	s = Shape.new(); var g := Color(0.27, 0.3, 0.29); s.tube(Vector3.ZERO, Vector3(0, 5.2, 0), 0.07, g, 6, 0.045); s.tube(Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.1, g, 6); s.tube(Vector3(0, 5.15, 0), Vector3(0, 5.35, 1.0), 0.035, g); s.box(Vector3(0, 5.33, 1.2), Vector3(0.26, 0.09, 0.66), g, 0.7); s.box(Vector3(0, 5.27, 1.2), Vector3(0.2, 0.03, 0.56), Color(1.0, 0.78, 0.5, 0.5))
 	_scatter("Lamps", s.done(), mats.paint, data.lamps, func(q) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1], q[2])), func(_q) -> Color: return Color.WHITE, 260.0)
 	var disc := PlaneMesh.new(); disc.size = Vector2(13, 13)
@@ -373,8 +354,6 @@ func _is_free(at: Vector2) -> bool:
 	for x in [-1.5, 0.0, 1.5]:
 		for y in [-1.5, 0.0, 1.5]:
 			if _surface_at(at + Vector2(x, y)) in [1, 2, 3, 6, 7]: return false # Only on pavement and grass.
-	for q in data.spots:
-		if absf(q[0] - at.x) < 4.0 and absf(q[2] - at.y) < 4.0: return false
 	if walks.is_empty(): # Every spot where people walk, in squares of 1 metre.
 		for w in data.sidewalks:
 			for i in range(0, w.size() - 3, 2):
@@ -383,22 +362,38 @@ func _is_free(at: Vector2) -> bool:
 	for x in range(-1, 2):
 		for y in range(-1, 2):
 			if walks.has(Vector2i(at.floor()) + Vector2i(x, y)): return false
-	for q in data.customers:
-		if Vector2(q.x, q.z).distance_to(at) < 3.0: return false
-	for q in data.cars + data.bikes:
-		if Vector2(q[0], q[1]).distance_to(at) < 3.0: return false
-	for q in data.trees:
-		if Vector2(q[0], q[1]).distance_to(at) < 1.9: return false
-	for q in data.shops:
-		if Vector2(q.x, q.z).distance_to(at) < 11.0: return false
-	for b in bottoms:
-		if Geometry2D.get_closest_point_to_segment(at, Vector2(b[0].x, b[0].z), Vector2(b[1].x, b[1].z)).distance_to(at) < 1.1: return false
+	return _is_clear(at, {spot = 4.0, customer = 3.0, car = 3.0, bike = 3.0, tree = 1.9, shop = 11.0, wall = 1.1, rail = 2.4, thing = 0.0})
+## Remembers where things are, in squares of 8 metres. Then _is_clear only has to look at what is close by.
+func _know(kind: String, from: Vector2, reach: float, to := Vector2.INF) -> void:
+	if to == Vector2.INF: to = from
+	var low := ((from.min(to) - Vector2.ONE * reach) / 8.0).floor(); var high := ((from.max(to) + Vector2.ONE * reach) / 8.0).floor()
+	for x in range(int(low.x), int(high.x) + 1):
+		for y in range(int(low.y), int(high.y) + 1): near.get_or_add(Vector2i(x, y), []).append([kind, from, to, reach])
+func _know_walk(w: Array) -> void:
+	for i in range(0, w.size() - 3, 2): _know("walk", Vector2(w[i], w[i + 1]), 1.4, Vector2(w[i + 2], w[i + 3]))
+## "room" says how far to stay from each kind of thing. A "thing" brings its own distance.
+func _is_clear(at: Vector2, room: Dictionary) -> bool:
+	if near.is_empty():
+		for q in data.spots: _know("spot", Vector2(q[0], q[2]), 4.0)
+		for q in data.customers: _know("customer", Vector2(q.x, q.z), 5.0)
+		for q in data.cars: _know("car", Vector2(q[0], q[1]), 3.0)
+		for q in data.bikes: _know("bike", Vector2(q[0], q[1]), 3.0)
+		for q in data.trees: _know("tree", Vector2(q[0], q[1]), 2.0)
+		for q in data.lamps: _know("lamp", Vector2(q[0], q[2]), 1.6)
+		for q in data.shops: _know("shop", Vector2(q.x, q.z), 11.0)
+		for w in data.sidewalks: _know_walk(w)
+		for w in data.tracks:
+			for i in range(0, w.size() - 3, 2): _know("rail", Vector2(w[i], w[i + 1]), 2.4, Vector2(w[i + 2], w[i + 3]))
+		for b in bottoms: _know("wall", Vector2(b[0].x, b[0].z), 1.2, Vector2(b[1].x, b[1].z))
+	for q in near.get(Vector2i((at / 8.0).floor()), []):
+		if room.has(q[0]) and Geometry2D.get_closest_point_to_segment(at, q[1], q[2]).distance_to(at) < (q[3] if q[0] == "thing" else room[q[0]]): return false
 	return true
 ## What is on the ground: 0 pavement, 1 water, 2 road, 3 cycle path, 4 house, 5 grass, 6 brick, 7 bridge.
 func _surface_at(at: Vector2) -> int:
 	if surface == null: surface = Image.load_from_file(src + "/surface.png")
 	var x := floori(at.x - data.bounds[0]); var y := floori(at.y - data.bounds[2])
 	return surface.get_pixel(x, y).r8 if x >= 0 and y >= 0 and x < surface.get_width() and y < surface.get_height() else 1
+## The map only knows some street lamps, so empty pavements and bridges get extra ones.
 func _more_lamps() -> void:
 	data.lamps = data.lamps.filter(func(q) -> bool: return not _surface_at(Vector2(q[0], q[2])) in [2, 3, 6]) # No lamp where you ride.
 	data.cars = data.cars.filter(func(c) -> bool: return not data.lamps.any(func(q) -> bool: return Vector2(q[0], q[2]).distance_to(Vector2(c[0], c[1])) < 2.4))

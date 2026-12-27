@@ -16,7 +16,8 @@
   `Steering/FrontWheel`, `Steering/GripLeft`, `Steering/GripRight`, `Crank`,
   `Crank/PedalLeft`, `Crank/PedalRight`, `SeatPoint`, `FoodPoint` (anywhere).
 - The city (`city/`) is made by the scripts in `tools/city`. Never edit it by hand:
-  change the scripts and build again (see README).
+  change the scripts and build again (see README). Things on squares and quays are in
+  `tools/city/squares.gd`: ask `_is_free` or `_is_clear` first, then `_take` the spot.
 - Brick streets come from `city/surface.png` (value 6), through `City.is_brick()`.
 - Look: realism in the mood of the game Stray, as far as the laptop allows. Two kinds of
   weather, `weather/sunset.tres` (sunset after rain) and `weather/neon_night.tres` (rainy
